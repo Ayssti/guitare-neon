@@ -6,8 +6,9 @@ node_modules/
 out-tsc/
 *.tsbuildinfo
 
-# Builds Electron volumineux (le dossier dist/ est volontairement conservé)
+# Builds Electron volumineux
 release/
+dist/
 
 # Logs
 npm-debug.log*
