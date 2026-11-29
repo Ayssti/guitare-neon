@@ -22,7 +22,7 @@ export class HeaderComponent {
   readonly tuningChange = output<string>();
   readonly tabChange = output<'explorer' | 'songs'>();
 
-  readonly isElectron = Boolean((window as unknown as { electronAPI?: { isElectron?: boolean } }).electronAPI?.isElectron);
+  readonly isDesktop = '__TAURI_INTERNALS__' in window;
 
   onTuningSelect(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;

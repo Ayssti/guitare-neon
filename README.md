@@ -7,19 +7,20 @@
 Explore scales, chords, triads & Roman numeral degrees, switch seamlessly between **Guitar** and **Piano**, analyze **MP3 tracks** into editable chord charts, transpose with a **Virtual Capo**, and practice improvisation over **real-time Guide Tones** — all 100% offline in a crisp **Dark Solarized** interface.
 
 <p>
-  <a href="https://github.com/Ayssti/guitare-neon/releases"><img src="https://img.shields.io/github/v/release/Ayssti/guitare-neon?style=flat-square&color=2aa198&label=Download" alt="Latest Release" /></a>
+  <a href="https://ayssti.github.io/guitare-neon/"><img src="https://img.shields.io/badge/Live_App-GitHub_Pages-2aa198?style=flat-square&logo=githubpages&logoColor=white" alt="Live App on GitHub Pages" /></a>
+  <a href="https://github.com/Ayssti/guitare-neon/releases"><img src="https://img.shields.io/github/v/release/Ayssti/guitare-neon?style=flat-square&color=268bd2&label=Desktop_Download" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Angular-22_Zoneless-dd0031?style=flat-square&logo=angular&logoColor=white" alt="Angular 22" />
-  <img src="https://img.shields.io/badge/Electron-35-47848f?style=flat-square&logo=electron&logoColor=white" alt="Electron 35" />
+  <img src="https://img.shields.io/badge/Tauri-2-ffc131?style=flat-square&logo=tauri&logoColor=111" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/TypeScript-6.0-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 6" />
-  <img src="https://img.shields.io/badge/Audio-Web_Audio_DSP-b58900?style=flat-square" alt="Web Audio DSP" />
-  <img src="https://img.shields.io/badge/UI-EN_%7C_FR-268bd2?style=flat-square" alt="Bilingual EN / FR" />
+  <img src="https://img.shields.io/badge/UI-EN_%7C_FR-6c71c4?style=flat-square" alt="Bilingual EN / FR" />
 </p>
 
 <p>
+  <a href="https://ayssti.github.io/guitare-neon/">🌐 Try Online</a> •
   <a href="#-features">Features</a> •
   <a href="#-quick-start">Quick Start</a> •
   <a href="#-scripts">Scripts</a> •
-  <a href="#-architecture">Architecture</a> •
+  <a href="#-tech-stack--architecture">Architecture</a> •
   <a href="https://github.com/Ayssti/guitare-neon/releases">Releases</a>
 </p>
 
@@ -80,11 +81,16 @@ Explore scales, chords, triads & Roman numeral degrees, switch seamlessly betwee
 
 ## 🚀 Quick Start
 
-### Option 1 — Desktop App (No Setup)
-Download the latest prebuilt Windows (`.exe` installer or portable) or Linux (`.AppImage`) binary from the [**Releases**](https://github.com/Ayssti/guitare-neon/releases) page.
+### Option 1 — Use Directly in the Browser
+Open the hosted web app on [**GitHub Pages**](https://ayssti.github.io/guitare-neon/) — everything runs locally in your browser (Web Audio + IndexedDB).
 
-### Option 2 — Run from Source
-**Prerequisites**: [Node.js](https://nodejs.org/) 22+ and npm 10+
+### Option 2 — Lightweight Desktop App (Tauri 2)
+Download the latest prebuilt Windows (`.exe` / `.msi`), macOS (`.dmg`), or Linux (`.AppImage` / `.deb`) binary from the [**Releases**](https://github.com/Ayssti/guitare-neon/releases) page.
+
+### Option 3 — Run from Source
+**Prerequisites**:
+- [Node.js](https://nodejs.org/) 22+ and npm 10+
+- For desktop builds (`tauri:dev` / `tauri:build`): [Rust toolchain](https://rustup.rs/) + platform [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ```bash
 git clone https://github.com/Ayssti/guitare-neon.git
@@ -94,8 +100,8 @@ npm install
 # Run in the browser (http://localhost:4200)
 npm start
 
-# Or launch as an Electron desktop app
-npm run electron:dev
+# Or launch as a lightweight Tauri 2 desktop app
+npm run tauri:dev
 ```
 
 ---
@@ -106,31 +112,36 @@ npm run electron:dev
 | --- | --- |
 | `npm start` | Start the Angular dev server at `http://localhost:4200` |
 | `npm run build` | Build the production web bundle into `dist/guitare-neon` |
+| `npm run build:gh-pages` | Build the production bundle configured for GitHub Pages (`/guitare-neon/`) |
 | `npm run lint` | Run ESLint across `src/**/*.{ts,html}` |
-| `npm run electron:dev` | Run Angular dev server and Electron desktop app concurrently |
-| `npm run electron:start` | Build the production bundle and launch Electron |
-| `npm run electron:build` | Build a Windows portable executable (`.exe`) into `release/` |
-| `npm run electron:build:nsis` | Build a Windows NSIS installer (`Setup.exe`) into `release/` |
-| `npm run electron:build:linux` | Build a Linux `AppImage` into `release/` |
+| `npm run tauri:dev` | Run Angular dev server inside the Tauri 2 desktop window |
+| `npm run tauri:build` | Build optimized native desktop installers into `src-tauri/target/release/bundle/` |
 
 ---
 
 ## 🛠️ Tech Stack & Architecture
 
 - **Frontend**: Angular 22 (Zoneless change detection, Signals, Standalone components, native `@if` / `@for` control flow) & TypeScript 6
-- **Desktop**: Electron 35 + `electron-builder`
+- **Desktop**: Tauri 2 (Rust + native OS WebView — tiny binary & low memory footprint)
 - **Audio & Storage**: Web Audio API, custom FFT/chroma/Viterbi MP3 analyzer, real-time pitch shifter, IndexedDB & `localStorage`
-- **Code Quality**: ESLint 10 + `typescript-eslint` + `angular-eslint`
+- **CI/CD & Quality**: GitHub Actions (GitHub Pages), ESLint 10 + `typescript-eslint` + `angular-eslint`
 
 <details>
 <summary><b>📂 View Project Structure</b></summary>
 
 ```text
+├── .github/workflows/
+│   └── deploy-pages.yml                # Automatic GitHub Pages deployment
 ├── docs/
 │   └── demo.gif                        # Animated README walkthrough
-├── electron/
-│   ├── main.js                         # Electron main process
-│   └── installer.nsi                   # Single-pass NSIS Windows installer script
+├── src-tauri/
+│   ├── src/
+│   │   ├── main.rs                     # Tauri desktop entry point
+│   │   └── lib.rs                      # Tauri application builder
+│   ├── capabilities/default.json       # Tauri v2 window permissions
+│   ├── icons/                          # Cross-platform app icons (.ico, .icns, PNG)
+│   ├── Cargo.toml                      # Rust dependencies & size-optimized release profile
+│   └── tauri.conf.json                 # Tauri v2 window & bundle configuration
 ├── src/app/
 │   ├── components/
 │   │   ├── header/                     # Navigation, instrument, tuning & FR/EN switches

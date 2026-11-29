@@ -6,9 +6,10 @@ node_modules/
 out-tsc/
 *.tsbuildinfo
 
-# Builds Electron volumineux
+# Builds Rust / Tauri (le dossier dist/ est volontairement conservé)
+src-tauri/target/
+src-tauri/gen/schemas/
 release/
-dist/
 
 # Logs
 npm-debug.log*
