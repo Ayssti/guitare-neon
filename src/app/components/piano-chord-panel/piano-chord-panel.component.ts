@@ -35,8 +35,10 @@ export class PianoChordPanelComponent {
   readonly chordId = input<string>('maj7');
   readonly lang = input<NotationLang>('FR');
   readonly displayMode = input<DisplayMode>('NOTES');
+  readonly voiceLeading = input<boolean>(false);
 
   readonly voicingSelected = output<PianoVoicing | null>();
+  private lastEmittedVoicing: PianoVoicing | null = null;
 
   readonly voicings = computed<PianoVoicing[]>(() =>
     this.theory.generatePianoVoicings(this.chordRoot(), this.chordId(), this.i18n.lang())
@@ -44,7 +46,12 @@ export class PianoChordPanelComponent {
 
   readonly selectedIndex = linkedSignal<PianoVoicing[], number>({
     source: this.voicings,
-    computation: () => 0
+    computation: (list) => {
+      if (!this.voiceLeading() || !this.lastEmittedVoicing || list.length <= 1) {
+        return 0;
+      }
+      return this.findClosestPianoVoicingIndex(list, this.lastEmittedVoicing);
+    }
   });
 
   readonly currentVoicing = computed<PianoVoicing | null>(() =>
@@ -123,8 +130,41 @@ export class PianoChordPanelComponent {
 
   constructor() {
     effect(() => {
-      this.voicingSelected.emit(this.currentVoicing());
+      const v = this.currentVoicing();
+      if (v) {
+        this.lastEmittedVoicing = v;
+      }
+      this.voicingSelected.emit(v);
     });
+  }
+
+  private findClosestPianoVoicingIndex(candidates: PianoVoicing[], prev: PianoVoicing): number {
+    if (prev.midiNotes.length === 0) return 0;
+    const prevAvg = prev.midiNotes.reduce((a, b) => a + b, 0) / prev.midiNotes.length;
+    let bestIdx = 0;
+    let bestCost = Number.POSITIVE_INFINITY;
+
+    candidates.forEach((cand, idx) => {
+      if (cand.midiNotes.length === 0) return;
+      const candAvg = cand.midiNotes.reduce((a, b) => a + b, 0) / cand.midiNotes.length;
+      // Somme des déplacements minimums de chaque voix vers la note la plus proche
+      let voiceMove = 0;
+      for (const n of cand.midiNotes) {
+        let minD = 99;
+        for (const p of prev.midiNotes) {
+          const d = Math.abs(n - p);
+          if (d < minD) minD = d;
+        }
+        voiceMove += minD;
+      }
+      const cost = Math.abs(candAvg - prevAvg) * 1.8 + (voiceMove / cand.midiNotes.length) * 1.4;
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestIdx = idx;
+      }
+    });
+
+    return bestIdx;
   }
 
   prevVoicing(): void {

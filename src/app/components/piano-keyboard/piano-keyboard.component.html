@@ -7,6 +7,9 @@
       <span class="leg-item"><i class="dot seventh"></i> {{ i18n.t('legend.seventh') }}</span>
       <span class="leg-item"><i class="dot extension"></i> {{ i18n.t('legend.extension') }}</span>
       <span class="leg-item"><i class="dot scale"></i> {{ i18n.t('legend.scale') }}</span>
+      @if (previewTargets().label) {
+        <span class="preview-pill">{{ i18n.t('preview.next') }} {{ previewTargets().label }}</span>
+      }
     </div>
 
     <div class="piano-controls">
@@ -48,6 +51,18 @@
             </text>
           }
 
+          @if (key.isPreviewTarget) {
+            <circle
+              [attr.cx]="key.x + key.width / 2"
+              cy="148"
+              [attr.r]="key.isPreviewRoot ? 18 : 16.5"
+              fill="none"
+              [attr.stroke]="key.isPreviewRoot ? '#b58900' : '#2aa198'"
+              stroke-width="2.2"
+              stroke-dasharray="4 3"
+              class="preview-ring-svg" />
+          }
+
           @if (key.visible) {
             @let gtActive = highlightGuideTones();
             <circle
@@ -84,6 +99,18 @@
             [attr.fill]="key.inVoicing ? '#154452' : '#002b36'"
             [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : '#001a21'"
             [attr.stroke-width]="key.inVoicing ? 2.2 : 1.2" />
+
+          @if (key.isPreviewTarget) {
+            <circle
+              [attr.cx]="key.x + key.width / 2"
+              cy="94"
+              [attr.r]="key.isPreviewRoot ? 14.5 : 13.5"
+              fill="none"
+              [attr.stroke]="key.isPreviewRoot ? '#b58900' : '#2aa198'"
+              stroke-width="2"
+              stroke-dasharray="3.5 2.5"
+              class="preview-ring-svg" />
+          }
 
           @if (key.visible) {
             @let gtActive = highlightGuideTones();

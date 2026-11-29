@@ -25,10 +25,26 @@
     color: var(--base01);
   }
 
+  .title-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .chord-title {
     font-size: 1.15rem;
     font-weight: 700;
     color: var(--yellow);
+  }
+
+  .vl-badge {
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(42, 161, 152, 0.22);
+    color: var(--cyan);
+    border: 1px solid rgba(42, 161, 152, 0.5);
   }
 }
 

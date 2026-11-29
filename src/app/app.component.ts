@@ -47,7 +47,7 @@ export class AppComponent {
   readonly i18n = inject(I18nService);
   private readonly audio = inject(AudioEngineService);
 
-  readonly lang = signal<NotationLang>('FR');
+  readonly lang = signal<NotationLang>('EN');
   readonly displayMode = signal<DisplayMode>('NOTES');
   readonly instrumentMode = signal<InstrumentMode>('guitar');
   readonly activeTab = signal<'explorer' | 'songs'>('explorer');
@@ -68,6 +68,9 @@ export class AppComponent {
   readonly activeTool = signal<ExplorerTool>('none');
   readonly reverseMode = signal<boolean>(false);
   readonly guideTonesMode = signal<boolean>(false);
+  readonly voiceLeadingMode = signal<boolean>(false);
+  readonly leftHanded = signal<boolean>(this.loadLeftHanded());
+  readonly previewChord = signal<{ root: NoteIdentity; chordId: string } | null>(null);
 
   // Notes sélectionnées en mode Détecteur d'accord inversé
   readonly selectedGuitarFrets = signal<(number | null)[]>([null, null, null, null, null, null]);
@@ -101,8 +104,26 @@ export class AppComponent {
     this.theory.getChordNotes(this.activeChordRoot(), this.activeChordId())
   );
 
+  private loadLeftHanded(): boolean {
+    try {
+      return localStorage.getItem('gn_left_handed') === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  onLeftHandedChange(val: boolean): void {
+    this.leftHanded.set(val);
+    try {
+      localStorage.setItem('gn_left_handed', val ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   onTabChange(tab: 'explorer' | 'songs'): void {
     this.activeTab.set(tab);
+    this.previewChord.set(null);
     if (tab === 'explorer') {
       this.activeCapoFret.set(0);
     } else {
@@ -123,6 +144,7 @@ export class AppComponent {
     this.activeTool.set(next);
     if (next !== 'improv') {
       this.guideTonesMode.set(false);
+      this.previewChord.set(null);
     }
   }
 
@@ -221,6 +243,12 @@ export class AppComponent {
     this.activeChordRoot.set(state.chordRoot);
     this.activeChordId.set(state.chordId);
     this.activeCapoFret.set(state.capoFret ?? 0);
+    this.previewChord.set(state.previewChord ?? null);
+  }
+
+  onImprovApplyScale(ev: { root: NoteIdentity; scaleId: string }): void {
+    this.keyRoot.set(ev.root);
+    this.scaleId.set(ev.scaleId);
   }
 
   playCurrentScale(): void {

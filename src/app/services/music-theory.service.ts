@@ -194,14 +194,17 @@ export interface KeyHarmonyInfo {
   modalBorrowings: { label: string; root: NoteIdentity; chordId: string }[];
 }
 
+export type ProgressionStyleId = 'jazz' | 'blues' | 'bossa' | 'neosoul' | 'funk' | 'pop' | 'rock' | 'lofi';
+
 export interface ProgressionPreset {
-  styleId: 'jazz' | 'blues' | 'pop' | 'neosoul' | 'bossa';
+  styleId: ProgressionStyleId;
   nameFr: string;
   nameEn: string;
   bpm: number;
   variants: {
     labelFr: string;
     labelEn: string;
+    bpm?: number;
     steps: { degreeSemitones: number; chordId: string }[];
   }[];
 }
@@ -209,8 +212,8 @@ export interface ProgressionPreset {
 export const PROGRESSION_PRESETS: ProgressionPreset[] = [
   {
     styleId: 'jazz',
-    nameFr: 'Jazz II–V–I',
-    nameEn: 'Jazz II–V–I',
+    nameFr: 'Jazz',
+    nameEn: 'Jazz',
     bpm: 112,
     variants: [
       {
@@ -224,8 +227,24 @@ export const PROGRESSION_PRESETS: ProgressionPreset[] = [
         ]
       },
       {
+        labelFr: 'Cycle Autumn Leaves (8 mes.)',
+        labelEn: 'Autumn Leaves Cycle (8 bars)',
+        bpm: 116,
+        steps: [
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 11, chordId: 'm7b5' },
+          { degreeSemitones: 4, chordId: '7' },
+          { degreeSemitones: 9, chordId: 'm7' },
+          { degreeSemitones: 9, chordId: 'm7' }
+        ]
+      },
+      {
         labelFr: 'II–V–I mineur',
         labelEn: 'Minor II–V–I',
+        bpm: 106,
         steps: [
           { degreeSemitones: 2, chordId: 'm7b5' },
           { degreeSemitones: 7, chordId: '7' },
@@ -236,11 +255,46 @@ export const PROGRESSION_PRESETS: ProgressionPreset[] = [
       {
         labelFr: 'Turnaround I–VI–II–V',
         labelEn: 'Turnaround I–VI–II–V',
+        bpm: 122,
         steps: [
           { degreeSemitones: 0, chordId: 'maj7' },
           { degreeSemitones: 9, chordId: 'm7' },
           { degreeSemitones: 2, chordId: 'm7' },
           { degreeSemitones: 7, chordId: '9' }
+        ]
+      },
+      {
+        labelFr: 'Cycle de quartes (Fly Me · 8 mes.)',
+        labelEn: 'Cycle of 4ths (Fly Me · 8 bars)',
+        bpm: 118,
+        steps: [
+          { degreeSemitones: 9, chordId: 'm7' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 11, chordId: 'm7b5' },
+          { degreeSemitones: 4, chordId: '7' },
+          { degreeSemitones: 9, chordId: 'm7' }
+        ]
+      },
+      {
+        labelFr: 'Jazz Blues (12 mes.)',
+        labelEn: 'Jazz Blues (12 bars)',
+        bpm: 124,
+        steps: [
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 5, chordId: '7' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 5, chordId: '7' },
+          { degreeSemitones: 6, chordId: 'dim7' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 9, chordId: '7' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 7, chordId: '7' }
         ]
       }
     ]
@@ -252,18 +306,8 @@ export const PROGRESSION_PRESETS: ProgressionPreset[] = [
     bpm: 94,
     variants: [
       {
-        labelFr: 'Quick-Change (4 mes.)',
-        labelEn: 'Quick-Change (4 bars)',
-        steps: [
-          { degreeSemitones: 0, chordId: '7' },
-          { degreeSemitones: 5, chordId: '7' },
-          { degreeSemitones: 0, chordId: '7' },
-          { degreeSemitones: 7, chordId: '7' }
-        ]
-      },
-      {
-        labelFr: 'Blues 12 mesures',
-        labelEn: '12-Bar Blues',
+        labelFr: 'Blues 12 mesures classique',
+        labelEn: 'Classic 12-Bar Blues',
         steps: [
           { degreeSemitones: 0, chordId: '7' },
           { degreeSemitones: 5, chordId: '7' },
@@ -278,43 +322,127 @@ export const PROGRESSION_PRESETS: ProgressionPreset[] = [
           { degreeSemitones: 0, chordId: '7' },
           { degreeSemitones: 7, chordId: '7' }
         ]
+      },
+      {
+        labelFr: 'Quick-Change (4 mes.)',
+        labelEn: 'Quick-Change (4 bars)',
+        steps: [
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 5, chordId: '7' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 7, chordId: '7' }
+        ]
+      },
+      {
+        labelFr: 'Blues Mineur (12 mes.)',
+        labelEn: 'Minor Blues (12 bars)',
+        bpm: 86,
+        steps: [
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 8, chordId: 'maj7' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '7' }
+        ]
+      },
+      {
+        labelFr: 'Slow Blues (8 mes.)',
+        labelEn: 'Slow Blues (8 bars)',
+        bpm: 72,
+        steps: [
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 5, chordId: '7' },
+          { degreeSemitones: 5, chordId: '7' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 7, chordId: '7' }
+        ]
+      },
+      {
+        labelFr: 'Blues Gospel / Stormy (8 mes.)',
+        labelEn: 'Gospel / Stormy Blues (8 bars)',
+        bpm: 82,
+        steps: [
+          { degreeSemitones: 0, chordId: '9' },
+          { degreeSemitones: 5, chordId: '9' },
+          { degreeSemitones: 0, chordId: '9' },
+          { degreeSemitones: 0, chordId: '7' },
+          { degreeSemitones: 5, chordId: '9' },
+          { degreeSemitones: 6, chordId: 'dim7' },
+          { degreeSemitones: 0, chordId: '9' },
+          { degreeSemitones: 7, chordId: '9' }
+        ]
       }
     ]
   },
   {
-    styleId: 'pop',
-    nameFr: 'Pop',
-    nameEn: 'Pop',
-    bpm: 118,
+    styleId: 'bossa',
+    nameFr: 'Bossa Nova',
+    nameEn: 'Bossa Nova',
+    bpm: 124,
     variants: [
       {
-        labelFr: 'I–V–vi–IV',
-        labelEn: 'I–V–vi–IV',
+        labelFr: 'Ipanema feel (8 mes.)',
+        labelEn: 'Ipanema Feel (8 bars)',
         steps: [
-          { degreeSemitones: 0, chordId: 'maj' },
-          { degreeSemitones: 7, chordId: 'maj' },
-          { degreeSemitones: 9, chordId: 'min' },
-          { degreeSemitones: 5, chordId: 'maj' }
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 2, chordId: '7' },
+          { degreeSemitones: 2, chordId: '7' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 7, chordId: '7' }
         ]
       },
       {
-        labelFr: 'vi–IV–I–V',
-        labelEn: 'vi–IV–I–V',
+        labelFr: 'Blue Bossa mineur (8 mes.)',
+        labelEn: 'Blue Bossa Minor (8 bars)',
+        bpm: 128,
         steps: [
-          { degreeSemitones: 9, chordId: 'min' },
-          { degreeSemitones: 5, chordId: 'maj' },
-          { degreeSemitones: 0, chordId: 'maj' },
-          { degreeSemitones: 7, chordId: 'maj' }
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'm7' },
+          { degreeSemitones: 2, chordId: 'm7b5' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 0, chordId: 'm7' }
         ]
       },
       {
-        labelFr: 'Pop enrichi (add9)',
-        labelEn: 'Modern Pop (add9)',
+        labelFr: 'Bossa douce (4 mes.)',
+        labelEn: 'Smooth Bossa (4 bars)',
+        bpm: 116,
         steps: [
-          { degreeSemitones: 0, chordId: 'add9' },
-          { degreeSemitones: 9, chordId: 'm7' },
-          { degreeSemitones: 5, chordId: 'maj7' },
-          { degreeSemitones: 7, chordId: 'sus4' }
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 9, chordId: '7' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' }
+        ]
+      },
+      {
+        labelFr: 'Bossa modulant (8 mes.)',
+        labelEn: 'Modulating Bossa (8 bars)',
+        bpm: 118,
+        steps: [
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'm7' },
+          { degreeSemitones: 10, chordId: '7' },
+          { degreeSemitones: 3, chordId: 'maj7' },
+          { degreeSemitones: 2, chordId: 'm7b5' },
+          { degreeSemitones: 7, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '7' }
         ]
       }
     ]
@@ -344,37 +472,243 @@ export const PROGRESSION_PRESETS: ProgressionPreset[] = [
           { degreeSemitones: 5, chordId: 'maj7' },
           { degreeSemitones: 4, chordId: '7' }
         ]
+      },
+      {
+        labelFr: 'Soul velouté (ii7–V9–iii7–VI7)',
+        labelEn: 'Lush Soul (ii7–V9–iii7–VI7)',
+        bpm: 78,
+        steps: [
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 4, chordId: 'm7' },
+          { degreeSemitones: 9, chordId: '7' }
+        ]
+      },
+      {
+        labelFr: 'Montée Gospel (8 mes.)',
+        labelEn: 'Gospel Walkup (8 bars)',
+        bpm: 88,
+        steps: [
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 2, chordId: '7' },
+          { degreeSemitones: 4, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 9, chordId: 'm7' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' }
+        ]
       }
     ]
   },
   {
-    styleId: 'bossa',
-    nameFr: 'Bossa Nova',
-    nameEn: 'Bossa Nova',
-    bpm: 126,
+    styleId: 'funk',
+    nameFr: 'Funk',
+    nameEn: 'Funk',
+    bpm: 104,
     variants: [
       {
-        labelFr: 'Ipanema feel',
-        labelEn: 'Ipanema feel',
+        labelFr: 'Vamp Dorien (i7–IV7)',
+        labelEn: 'Dorian Vamp (i7–IV7)',
         steps: [
-          { degreeSemitones: 0, chordId: 'maj7' },
-          { degreeSemitones: 0, chordId: 'maj7' },
-          { degreeSemitones: 2, chordId: '7' },
-          { degreeSemitones: 2, chordId: '7' },
-          { degreeSemitones: 2, chordId: 'm7' },
-          { degreeSemitones: 7, chordId: '7' },
-          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: '7' },
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: '9' }
+        ]
+      },
+      {
+        labelFr: 'Funk Mixolydien (I9–IV9)',
+        labelEn: 'Mixolydian Funk (I9–IV9)',
+        bpm: 108,
+        steps: [
+          { degreeSemitones: 0, chordId: '9' },
+          { degreeSemitones: 0, chordId: '9' },
+          { degreeSemitones: 5, chordId: '9' },
+          { degreeSemitones: 0, chordId: '9' }
+        ]
+      },
+      {
+        labelFr: 'Descente Soul-Funk',
+        labelEn: 'Soul-Funk Descent',
+        bpm: 100,
+        steps: [
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 10, chordId: 'maj' },
+          { degreeSemitones: 8, chordId: 'maj7' },
           { degreeSemitones: 7, chordId: '7' }
         ]
       },
       {
-        labelFr: 'Bossa douce (4 mes.)',
-        labelEn: 'Smooth Bossa (4 bars)',
+        labelFr: 'Acid Jazz / Disco (8 mes.)',
+        labelEn: 'Acid Jazz / Disco (8 bars)',
+        bpm: 112,
         steps: [
-          { degreeSemitones: 0, chordId: 'maj7' },
-          { degreeSemitones: 9, chordId: '7' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 4, chordId: 'm7' },
           { degreeSemitones: 2, chordId: 'm7' },
           { degreeSemitones: 7, chordId: '9' }
+        ]
+      }
+    ]
+  },
+  {
+    styleId: 'pop',
+    nameFr: 'Pop',
+    nameEn: 'Pop',
+    bpm: 118,
+    variants: [
+      {
+        labelFr: 'I–V–vi–IV (Classique)',
+        labelEn: 'I–V–vi–IV (Classic)',
+        steps: [
+          { degreeSemitones: 0, chordId: 'maj' },
+          { degreeSemitones: 7, chordId: 'maj' },
+          { degreeSemitones: 9, chordId: 'min' },
+          { degreeSemitones: 5, chordId: 'maj' }
+        ]
+      },
+      {
+        labelFr: 'Ballade vi–IV–I–V',
+        labelEn: 'Ballad vi–IV–I–V',
+        bpm: 96,
+        steps: [
+          { degreeSemitones: 9, chordId: 'min' },
+          { degreeSemitones: 5, chordId: 'maj' },
+          { degreeSemitones: 0, chordId: 'maj' },
+          { degreeSemitones: 7, chordId: 'maj' }
+        ]
+      },
+      {
+        labelFr: 'Pop moderne (add9)',
+        labelEn: 'Modern Pop (add9)',
+        bpm: 112,
+        steps: [
+          { degreeSemitones: 0, chordId: 'add9' },
+          { degreeSemitones: 9, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 7, chordId: 'sus4' }
+        ]
+      },
+      {
+        labelFr: 'Canon (8 mes.)',
+        labelEn: 'Canon Loop (8 bars)',
+        bpm: 102,
+        steps: [
+          { degreeSemitones: 0, chordId: 'maj' },
+          { degreeSemitones: 7, chordId: 'maj' },
+          { degreeSemitones: 9, chordId: 'min' },
+          { degreeSemitones: 4, chordId: 'min' },
+          { degreeSemitones: 5, chordId: 'maj' },
+          { degreeSemitones: 0, chordId: 'maj' },
+          { degreeSemitones: 5, chordId: 'maj' },
+          { degreeSemitones: 7, chordId: 'maj' }
+        ]
+      }
+    ]
+  },
+  {
+    styleId: 'rock',
+    nameFr: 'Rock / Folk',
+    nameEn: 'Rock / Folk',
+    bpm: 116,
+    variants: [
+      {
+        labelFr: 'Rock Mixolydien (I–♭VII–IV–I)',
+        labelEn: 'Mixolydian Rock (I–♭VII–IV–I)',
+        steps: [
+          { degreeSemitones: 0, chordId: 'maj' },
+          { degreeSemitones: 10, chordId: 'maj' },
+          { degreeSemitones: 5, chordId: 'maj' },
+          { degreeSemitones: 0, chordId: 'maj' }
+        ]
+      },
+      {
+        labelFr: 'Cadence Andalouse (i–♭VII–♭VI–V7)',
+        labelEn: 'Andalusian Cadence (i–♭VII–♭VI–V7)',
+        bpm: 106,
+        steps: [
+          { degreeSemitones: 0, chordId: 'min' },
+          { degreeSemitones: 10, chordId: 'maj' },
+          { degreeSemitones: 8, chordId: 'maj' },
+          { degreeSemitones: 7, chordId: '7' }
+        ]
+      },
+      {
+        labelFr: 'Folk Mineur (i–♭VI–♭III–♭VII)',
+        labelEn: 'Acoustic Folk Minor (i–♭VI–♭III–♭VII)',
+        bpm: 96,
+        steps: [
+          { degreeSemitones: 0, chordId: 'min' },
+          { degreeSemitones: 8, chordId: 'maj' },
+          { degreeSemitones: 3, chordId: 'maj' },
+          { degreeSemitones: 10, chordId: 'maj' }
+        ]
+      },
+      {
+        labelFr: '50s Doo-Wop (I–vi–IV–V)',
+        labelEn: '50s Doo-Wop (I–vi–IV–V)',
+        bpm: 108,
+        steps: [
+          { degreeSemitones: 0, chordId: 'maj' },
+          { degreeSemitones: 9, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 7, chordId: '7' }
+        ]
+      }
+    ]
+  },
+  {
+    styleId: 'lofi',
+    nameFr: 'Lo-Fi / Chill',
+    nameEn: 'Lo-Fi / Chill',
+    bpm: 76,
+    variants: [
+      {
+        labelFr: 'Rainy Day (ii7–V9–Imaj7–IVmaj7)',
+        labelEn: 'Rainy Day (ii7–V9–Imaj7–IVmaj7)',
+        steps: [
+          { degreeSemitones: 2, chordId: 'm7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 5, chordId: 'maj7' }
+        ]
+      },
+      {
+        labelFr: 'Dérive Maj7 (Imaj7–vi7–IVmaj7–iii7)',
+        labelEn: 'Dreamy Maj7 Drift (Imaj7–vi7–IVmaj7–iii7)',
+        bpm: 72,
+        steps: [
+          { degreeSemitones: 0, chordId: 'maj7' },
+          { degreeSemitones: 9, chordId: 'm7' },
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 4, chordId: 'm7' }
+        ]
+      },
+      {
+        labelFr: 'Minuit Mineur (i7–♭VImaj7–iiø7–V7)',
+        labelEn: 'Midnight Minor (i7–♭VImaj7–iiø7–V7)',
+        bpm: 74,
+        steps: [
+          { degreeSemitones: 0, chordId: 'm7' },
+          { degreeSemitones: 8, chordId: 'maj7' },
+          { degreeSemitones: 2, chordId: 'm7b5' },
+          { degreeSemitones: 7, chordId: '7' }
+        ]
+      },
+      {
+        labelFr: 'Boucle Nostalgique (IVmaj7–V9–iii7–vi7)',
+        labelEn: 'Nostalgic Tape Loop (IVmaj7–V9–iii7–vi7)',
+        bpm: 80,
+        steps: [
+          { degreeSemitones: 5, chordId: 'maj7' },
+          { degreeSemitones: 7, chordId: '9' },
+          { degreeSemitones: 4, chordId: 'm7' },
+          { degreeSemitones: 9, chordId: 'm7' }
         ]
       }
     ]
@@ -1515,4 +1849,140 @@ export class MusicTheoryService {
     });
     return { third, seventh };
   }
+
+  /**
+   * Analyse tous les accords d'une progression (ou d'une section) et classe les gammes/modes
+   * qui couvrent le mieux l'ensemble de leurs notes.
+   */
+  findCompatibleScalesForProgression(
+    chords: { root: NoteIdentity; chordId: string }[],
+    topN = 6
+  ): ProgressionScaleMatch[] {
+    if (chords.length === 0) return [];
+
+    // Poids par pitchClass sur toute la progression (les toniques & tierces pèsent davantage)
+    const pcWeights = new Float64Array(12);
+    let totalWeight = 0;
+    const uniquePcs = new Set<number>();
+
+    for (const ch of chords) {
+      const def = this.getChordById(ch.chordId);
+      def.intervals.forEach((iv, idx) => {
+        const pc = (ch.root.pitchClass + iv) % 12;
+        const w = idx === 0 ? 1.45 : idx === 1 ? 1.25 : 1.0;
+        pcWeights[pc] += w;
+        totalWeight += w;
+        uniquePcs.add(pc);
+      });
+    }
+    if (totalWeight === 0) return [];
+
+    const firstRootPc = chords[0].root.pitchClass;
+    const lastRootPc = chords[chords.length - 1].root.pitchClass;
+    const preferredScaleIds = [
+      'major',
+      'natural_minor',
+      'pentatonic_minor',
+      'pentatonic_major',
+      'dorian',
+      'mixolydian',
+      'harmonic_minor',
+      'blues',
+      'lydian'
+    ];
+    const candidateScales = preferredScaleIds
+      .map(id => this.scales.find(s => s.id === id))
+      .filter((s): s is ScaleDefinition => Boolean(s));
+
+    // 12 toniques uniques (sans doublons enharmoniques)
+    const uniqueRoots: NoteIdentity[] = [];
+    const seenRootPc = new Set<number>();
+    for (const r of this.roots) {
+      if (!seenRootPc.has(r.pitchClass)) {
+        seenRootPc.add(r.pitchClass);
+        uniqueRoots.push(r);
+      }
+    }
+
+    interface Scored extends ProgressionScaleMatch {
+      rankScore: number;
+    }
+
+    const results: Scored[] = [];
+    for (const root of uniqueRoots) {
+      for (const sc of candidateScales) {
+        const scaleSet = new Set(sc.intervals.map(iv => (root.pitchClass + iv) % 12));
+
+        let matchedWeight = 0;
+        for (let pc = 0; pc < 12; pc++) {
+          if (pcWeights[pc] > 0 && scaleSet.has(pc)) {
+            matchedWeight += pcWeights[pc];
+          }
+        }
+        const coveragePct = Math.round((matchedWeight / totalWeight) * 100);
+        if (coveragePct < 65) continue;
+
+        let matchedUnique = 0;
+        for (const pc of uniquePcs) {
+          if (scaleSet.has(pc)) matchedUnique++;
+        }
+
+        // Petit bonus de musicalité : tonique alignée sur le 1er ou dernier accord,
+        // et gammes majeures/mineures/pentatoniques privilégiées à couverture égale
+        let bonus = 0;
+        if (root.pitchClass === firstRootPc) bonus += 4.5;
+        if (root.pitchClass === lastRootPc) bonus += 3.5;
+        if (sc.id === 'major' || sc.id === 'natural_minor') bonus += 2.2;
+        else if (sc.id === 'pentatonic_minor' || sc.id === 'pentatonic_major') bonus += 1.8;
+        else if (sc.id === 'dorian' || sc.id === 'mixolydian') bonus += 1.2;
+
+        // Pour les pentatoniques (5 notes), une excellente couverture des notes de l'accord sans fausse note est très recherchée
+        const scaleToneBonus = sc.intervals.length === 5 && matchedUnique >= 4 ? 1.5 : 0;
+
+        results.push({
+          root,
+          scaleId: sc.id,
+          scaleNameFr: sc.nameFr,
+          scaleNameEn: sc.nameEn,
+          coveragePct,
+          matchedUnique,
+          totalUnique: uniquePcs.size,
+          rankScore: coveragePct + bonus + scaleToneBonus
+        });
+      }
+    }
+
+    results.sort((a, b) => b.rankScore - a.rankScore || b.coveragePct - a.coveragePct);
+
+    // Garder de la diversité (éviter 3 modes identiques d'affilée au profit d'un mix gamme + pentatonique + mode)
+    const picked: ProgressionScaleMatch[] = [];
+    const seenKeys = new Set<string>();
+    for (const item of results) {
+      const k = `${item.root.pitchClass}:${item.scaleId}`;
+      if (seenKeys.has(k)) continue;
+      seenKeys.add(k);
+      picked.push({
+        root: item.root,
+        scaleId: item.scaleId,
+        scaleNameFr: item.scaleNameFr,
+        scaleNameEn: item.scaleNameEn,
+        coveragePct: item.coveragePct,
+        matchedUnique: item.matchedUnique,
+        totalUnique: item.totalUnique
+      });
+      if (picked.length >= topN) break;
+    }
+
+    return picked;
+  }
+}
+
+export interface ProgressionScaleMatch {
+  root: NoteIdentity;
+  scaleId: string;
+  scaleNameFr: string;
+  scaleNameEn: string;
+  coveragePct: number;
+  matchedUnique: number;
+  totalUnique: number;
 }

@@ -79,7 +79,6 @@
               type="button"
               class="icon-btn danger"
               [class.confirming]="confirmDeleteId() === song.id"
-              [disabled]="songs().length <= 1"
               (click)="requestDelete(song.id)"
               [title]="confirmDeleteId() === song.id ? i18n.t('lib.confirmDeleteTip') : i18n.t('lib.deleteTip')">
               {{ confirmDeleteId() === song.id ? i18n.t('lib.confirmDelete') : '🗑' }}

@@ -7,6 +7,9 @@
       <span class="leg-item"><i class="dot seventh"></i> {{ i18n.t('legend.seventh') }}</span>
       <span class="leg-item"><i class="dot extension"></i> {{ i18n.t('legend.extension') }}</span>
       <span class="leg-item"><i class="dot scale"></i> {{ i18n.t('legend.scale') }}</span>
+      @if (previewTargets().label) {
+        <span class="preview-pill">{{ i18n.t('preview.next') }} {{ previewTargets().label }}</span>
+      }
     </div>
 
     <div class="toolbar-actions">
@@ -34,22 +37,29 @@
   </div>
 
   <div class="fretboard-scroll">
-    <div class="fretboard-grid" [attr.aria-label]="i18n.t('board.fretboardAria')">
+    <div class="fretboard-grid" [class.left-handed]="leftHanded()" [attr.aria-label]="i18n.t('board.fretboardAria')">
       <!-- Numéros de frettes -->
       <div class="fret-numbers-row">
-        <div class="string-label-spacer"></div>
-        @for (f of frets; track f) {
+        @if (!leftHanded()) {
+          <div class="string-label-spacer"></div>
+        }
+        @for (f of displayedFrets(); track f) {
           <div class="fret-num" [class.nut]="f === 0" [class.marked]="singleMarkers.has(f) || doubleMarkers.has(f)">
             {{ f === 0 ? '0' : f }}
           </div>
+        }
+        @if (leftHanded()) {
+          <div class="string-label-spacer"></div>
         }
       </div>
 
       <!-- 6 Cordes -->
       @for (stringIdx of displayStrings; track stringIdx) {
         <div class="string-row">
-          <div class="open-string-name">{{ getOpenStringLabel(stringIdx) }}</div>
-          @for (f of frets; track f) {
+          @if (!leftHanded()) {
+            <div class="open-string-name">{{ getOpenStringLabel(stringIdx) }}</div>
+          }
+          @for (f of displayedFrets(); track f) {
             @let cell = getCell(stringIdx, f);
             <div
               class="fret-cell"
@@ -65,6 +75,10 @@
                 <span class="inlay-dot"></span>
               }
 
+              @if (cell.isPreviewTarget) {
+                <span class="preview-ghost-ring" [class.preview-root]="cell.isPreviewRoot"></span>
+              }
+
               @if (cell.visible) {
                 <span
                   class="note-badge"
@@ -78,6 +92,9 @@
                 </span>
               }
             </div>
+          }
+          @if (leftHanded()) {
+            <div class="open-string-name">{{ getOpenStringLabel(stringIdx) }}</div>
           }
         </div>
       }

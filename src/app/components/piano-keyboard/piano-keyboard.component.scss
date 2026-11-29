@@ -2,13 +2,17 @@
   background: linear-gradient(180deg, rgba(38, 139, 210, 0.065) 0%, var(--base02) 40%);
   border: 1px solid var(--border-color);
   border-top: 2.5px solid var(--blue);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   box-shadow: var(--panel-shadow);
+
+  @media (max-width: 768px) {
+    padding: 14px 12px;
+  }
 }
 
 .piano-toolbar {
@@ -94,4 +98,20 @@
   &:hover rect {
     filter: brightness(1.08);
   }
+}
+
+.preview-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--yellow);
+  background: rgba(181, 137, 0, 0.16);
+  border: 1px dashed rgba(181, 137, 0, 0.65);
+}
+
+.preview-ring-svg {
+  pointer-events: none;
 }

@@ -7,24 +7,28 @@
 
 .main-content {
   flex: 1;
-  padding: 14px 20px 24px;
-  max-width: 1600px;
+  padding: 22px 28px 36px;
+  max-width: 1560px;
   width: 100%;
   margin: 0 auto;
+
+  @media (max-width: 768px) {
+    padding: 14px 12px 24px;
+  }
 }
 
 .explorer-tools-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
 .tool-pill {
-  padding: 5px 12px;
+  padding: 7px 14px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 600;
   background: var(--base02);
   border: 1px solid var(--border-color);
@@ -46,7 +50,7 @@
 .workspace-row {
   display: flex;
   align-items: stretch;
-  gap: 14px;
+  gap: 18px;
 
   @media (max-width: 1080px) {
     flex-direction: column;

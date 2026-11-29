@@ -1,7 +1,7 @@
 import { Component, OnDestroy, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NotationLang, NoteIdentity, Song } from '../../models/music.models';
-import { MusicTheoryService, ProgressionPreset } from '../../services/music-theory.service';
+import { MusicTheoryService, ProgressionPreset, ProgressionScaleMatch } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { SongStorageService } from '../../services/song-storage.service';
 import { I18nService } from '../../services/i18n.service';
@@ -30,9 +30,13 @@ export class ImprovProgressionComponent implements OnDestroy {
   readonly scaleId = input<string>('major');
   readonly lang = input<NotationLang>('FR');
   readonly guideTonesEnabled = input<boolean>(false);
+  readonly voiceLeadingEnabled = input<boolean>(false);
 
   readonly guideTonesChange = output<boolean>();
+  readonly voiceLeadingChange = output<boolean>();
   readonly chordFocus = output<{ root: NoteIdentity; chordId: string }>();
+  readonly previewChordChange = output<{ root: NoteIdentity; chordId: string } | null>();
+  readonly applyScale = output<{ root: NoteIdentity; scaleId: string }>();
   readonly openInPlayer = output<string>();
 
   readonly selectedStyleId = signal<ProgressionPreset['styleId']>('jazz');
@@ -40,10 +44,12 @@ export class ImprovProgressionComponent implements OnDestroy {
   readonly bpm = signal<number>(112);
   readonly isPlaying = signal<boolean>(false);
   readonly activeStepIdx = signal<number>(0);
+  readonly showCompatibleScales = signal<boolean>(false);
 
+  drumsEnabled = true;
   bassEnabled = true;
   chordsEnabled = true;
-  clickEnabled = true;
+  clickEnabled = false;
 
   private timeoutId: ReturnType<typeof setTimeout> | null = null;
   private beatCounter = 0;
@@ -79,6 +85,13 @@ export class ImprovProgressionComponent implements OnDestroy {
     return steps[(this.activeStepIdx() + 1) % steps.length];
   });
 
+  readonly compatibleScales = computed<ProgressionScaleMatch[]>(() =>
+    this.theory.findCompatibleScalesForProgression(
+      this.generatedSteps().map(s => ({ root: s.root, chordId: s.chordId })),
+      6
+    )
+  );
+
   ngOnDestroy(): void {
     this.stop();
   }
@@ -88,14 +101,25 @@ export class ImprovProgressionComponent implements OnDestroy {
     this.selectedStyleId.set(styleId);
     this.variantIdx.set(0);
     const preset = this.theory.progressions.find(p => p.styleId === styleId);
-    if (preset) this.bpm.set(preset.bpm);
+    const firstVar = preset?.variants[0];
+    if (preset) this.bpm.set(firstVar?.bpm ?? preset.bpm);
+    this.focusStep(0, true);
+  }
+
+  selectVariant(index: number): void {
+    const variants = this.currentPreset().variants;
+    if (variants.length === 0) return;
+    this.stop();
+    const safeIdx = ((Number(index) % variants.length) + variants.length) % variants.length;
+    this.variantIdx.set(safeIdx);
+    const v = variants[safeIdx];
+    this.bpm.set(v?.bpm ?? this.currentPreset().bpm);
     this.focusStep(0, true);
   }
 
   nextVariant(): void {
-    this.stop();
-    this.variantIdx.update(v => (v + 1) % this.currentPreset().variants.length);
-    this.focusStep(0, true);
+    const len = this.currentPreset().variants.length;
+    this.selectVariant((this.variantIdx() + 1) % len);
   }
 
   focusStep(index: number, playAudio = true): void {
@@ -127,6 +151,7 @@ export class ImprovProgressionComponent implements OnDestroy {
 
   stop(): void {
     this.isPlaying.set(false);
+    this.previewChordChange.emit(null);
     if (this.timeoutId) {
       clearTimeout(this.timeoutId);
       this.timeoutId = null;
@@ -159,9 +184,18 @@ export class ImprovProgressionComponent implements OnDestroy {
     if (beat === 0) {
       this.activeStepIdx.set(stepIdx);
       this.chordFocus.emit({ root: step.root, chordId: step.chordId });
-      if (this.chordsEnabled) {
-        this.strumStep(step);
-      }
+      this.previewChordChange.emit(null);
+    } else if (beat === 3 && nextStep && steps.length > 1) {
+      // Prévisualisation du prochain accord 1 temps avant le changement
+      this.previewChordChange.emit({ root: nextStep.root, chordId: nextStep.chordId });
+    }
+
+    if (this.chordsEnabled) {
+      this.playStyleCompingBeat(step, beat, beatSec);
+    }
+
+    if (this.drumsEnabled) {
+      this.audio.playStyleDrumBeat(this.selectedStyleId(), beat, beatSec);
     }
 
     if (this.bassEnabled) {
@@ -174,7 +208,88 @@ export class ImprovProgressionComponent implements OnDestroy {
   }
 
   /**
-   * Ligne de basse adaptée au style actif (walking jazz, bossa, blues, pop, neo-soul).
+   * Construit un voicing serré centré autour du registre médium (52–69 MIDI)
+   * pour que l'accompagnement sonne naturel et fluide entre les accords.
+   */
+  private buildCompingVoicing(step: GeneratedStep): number[] {
+    const def = this.theory.getChordById(step.chordId);
+    const center = 60;
+    const notes: number[] = [];
+    for (const iv of def.intervals) {
+      const pc = (step.root.pitchClass + iv) % 12;
+      let midi = 48 + pc;
+      while (midi < center - 7) midi += 12;
+      while (midi > center + 9) midi -= 12;
+      if (!notes.includes(midi)) notes.push(midi);
+    }
+    return notes.sort((a, b) => a - b);
+  }
+
+  /**
+   * Comping rythmique adapté au style (Jazz, Bossa, Funk, Blues, Neo-Soul, Lo-Fi, Rock, Pop).
+   */
+  private playStyleCompingBeat(step: GeneratedStep, beat: number, beatSec: number): void {
+    const style = this.selectedStyleId();
+    const notes = this.buildCompingVoicing(step);
+    const half = beatSec * 0.5;
+    const swing = beatSec * 0.66;
+
+    if (style === 'jazz') {
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.7, 0, 0.12);
+      } else if (beat === 1) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.85, swing, 0.085);
+      }
+    } else if (style === 'bossa') {
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.3, 0, 0.125);
+      } else if (beat === 1) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.9, half, 0.095);
+      } else if (beat === 3) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.75, 0, 0.09);
+      }
+    } else if (style === 'funk') {
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.42, 0, 0.125);
+      } else if (beat === 1) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.34, half, 0.1);
+      } else if (beat === 3) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.3, half, 0.095);
+      }
+    } else if (style === 'blues') {
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.3, 0, 0.125);
+      } else if (beat === 1) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.55, swing, 0.085);
+      } else if (beat === 2) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.2, 0, 0.1);
+      }
+    } else if (style === 'neosoul' || style === 'lofi') {
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 2.8, 0, 0.13);
+      } else if (beat === 2) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.4, beatSec * 0.54, 0.075);
+      }
+    } else if (style === 'rock') {
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.5, 0, 0.13);
+      } else if (beat === 1) {
+        this.audio.playBackingChord(notes, style, beatSec * 0.7, half, 0.09);
+      } else if (beat === 2) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.4, 0, 0.11);
+      }
+    } else {
+      // Pop
+      if (beat === 0) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.9, 0, 0.125);
+      } else if (beat === 2) {
+        this.audio.playBackingChord(notes, style, beatSec * 1.6, 0, 0.095);
+      }
+    }
+  }
+
+  /**
+   * Ligne de basse adaptée au style actif (walking jazz, bossa, blues, funk, pop, rock, neo-soul, lo-fi).
    */
   private playStyleBassBeat(step: GeneratedStep, nextStep: GeneratedStep, beat: number, beatSec: number): void {
     const def = this.theory.getChordById(step.chordId);
@@ -186,7 +301,6 @@ export class ImprovProgressionComponent implements OnDestroy {
     const style = this.selectedStyleId();
 
     if (style === 'jazz') {
-      // Walking bass sur les 4 temps avec note d'approche chromatique sur le temps 4
       let note = rootMidi;
       if (beat === 1) note = rootMidi + thirdInt;
       else if (beat === 2) note = rootMidi + fifthInt;
@@ -196,7 +310,6 @@ export class ImprovProgressionComponent implements OnDestroy {
       }
       this.audio.playBassNote(note, beatSec * 2.2, 0, beat === 0 ? 0.36 : 0.3);
     } else if (style === 'bossa') {
-      // Basse Bossa : fondamentale (temps 1) + quinte grave (temps 3) + syncope douce avant temps 3
       if (beat === 0) {
         this.audio.playBassNote(rootMidi, beatSec * 2.6, 0, 0.36);
       } else if (beat === 1) {
@@ -207,14 +320,39 @@ export class ImprovProgressionComponent implements OnDestroy {
         this.audio.playBassNote(lowFifth, beatSec * 2.5, 0, 0.32);
       }
     } else if (style === 'blues') {
-      // Basse Blues : R - 3 - 5 - 6 (ou b7)
       let note = rootMidi;
       if (beat === 1) note = rootMidi + thirdInt;
       else if (beat === 2) note = rootMidi + fifthInt;
       else if (beat === 3) note = rootMidi + 9;
       this.audio.playBassNote(note, beatSec * 2.1, 0, beat === 0 ? 0.36 : 0.3);
+    } else if (style === 'funk') {
+      // Basse Funk : fondamentale syncopée + octave + b7
+      if (beat === 0) {
+        this.audio.playBassNote(rootMidi, beatSec * 0.85, 0, 0.38);
+        this.audio.playBassNote(rootMidi + 12, beatSec * 0.55, beatSec * 0.75, 0.27);
+      } else if (beat === 1) {
+        this.audio.playBassNote(rootMidi + 10, beatSec * 0.65, beatSec * 0.5, 0.26);
+      } else if (beat === 2) {
+        this.audio.playBassNote(rootMidi, beatSec * 0.9, beatSec * 0.5, 0.34);
+      } else if (beat === 3) {
+        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 0.7, beatSec * 0.5, 0.28);
+      }
+    } else if (style === 'rock') {
+      // Basse Rock : pulse régulière fondamentale + relance quinte
+      if (beat === 0 || beat === 2) {
+        this.audio.playBassNote(rootMidi, beatSec * 1.5, 0, 0.37);
+        this.audio.playBassNote(rootMidi, beatSec * 1.1, beatSec * 0.5, 0.28);
+      } else if (beat === 3) {
+        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 1.2, 0, 0.3);
+      }
+    } else if (style === 'lofi') {
+      // Basse Lo-Fi : grave ample et minimaliste
+      if (beat === 0) {
+        this.audio.playBassNote(rootMidi, beatSec * 3.4, 0, 0.36);
+      } else if (beat === 2) {
+        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 2.0, beatSec * 0.52, 0.25);
+      }
     } else if (style === 'neosoul') {
-      // Basse Neo-Soul : fondamentale ample + relance douce en fin de mesure
       if (beat === 0) {
         this.audio.playBassNote(rootMidi, beatSec * 3.2, 0, 0.37);
       } else if (beat === 2) {
@@ -224,7 +362,7 @@ export class ImprovProgressionComponent implements OnDestroy {
         this.audio.playBassNote(approach, beatSec * 1.5, beatSec * 0.45, 0.26);
       }
     } else {
-      // Pop : fondamentale solide temps 1 & 3 + quinte de passage temps 4
+      // Pop
       if (beat === 0) {
         this.audio.playBassNote(rootMidi, beatSec * 2.8, 0, 0.36);
       } else if (beat === 2) {
@@ -236,10 +374,8 @@ export class ImprovProgressionComponent implements OnDestroy {
   }
 
   private strumStep(step: GeneratedStep): void {
-    const def = this.theory.getChordById(step.chordId);
-    const baseMidi = 48 + step.root.pitchClass;
-    const notes = def.intervals.map((iv, idx) => baseMidi + iv + (idx > 0 && iv < 3 ? 12 : 0));
-    this.audio.playChordStrum(notes, 0.035, 1.5);
+    const notes = this.buildCompingVoicing(step);
+    this.audio.playBackingChord(notes, this.selectedStyleId(), 1.6, 0, 0.13);
   }
 
   formatGuideTones(step: GeneratedStep | null): string {

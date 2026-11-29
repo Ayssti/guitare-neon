@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import {
   ChordVoicing,
   DisplayMode,
@@ -19,6 +19,8 @@ interface CellDisplay {
   inVoicing: boolean;
   isReverseSelected: boolean;
   isGuideTone: boolean;
+  isPreviewTarget: boolean;
+  isPreviewRoot: boolean;
   label: string;
   role: HarmonicRole;
 }
@@ -43,6 +45,8 @@ export class FretboardComponent {
   readonly activeChordRoot = input.required<NoteIdentity>();
   readonly activeChordId = input<string>('maj7');
   readonly activeVoicing = input<ChordVoicing | null>(null);
+  readonly leftHanded = input<boolean>(false);
+  readonly previewChord = input<{ root: NoteIdentity; chordId: string } | null>(null);
 
   readonly reverseMode = input<boolean>(false);
   readonly selectedFrets = input<(number | null)[]>([null, null, null, null, null, null]);
@@ -50,6 +54,9 @@ export class FretboardComponent {
   readonly fretPick = output<{ stringIdx: number; fret: number; midi: number }>();
 
   readonly frets = Array.from({ length: 19 }, (_, i) => i); // 0..18
+  readonly displayedFrets = computed<number[]>(() =>
+    this.leftHanded() ? [...this.frets].reverse() : this.frets
+  );
   readonly fretZones: FretRange[] = ['all', '0-5', '5-10', '9-14', '12-18'];
   readonly singleMarkers = new Set([3, 5, 7, 9, 15, 17]);
   readonly doubleMarkers = new Set([12]);
@@ -58,6 +65,22 @@ export class FretboardComponent {
   readonly showScaleOverlay = signal<boolean>(true);
   readonly highlightVoicingOnly = signal<boolean>(false);
   readonly fretRange = signal<FretRange>('all');
+
+  readonly previewTargets = computed<{ rootPc: number | null; targetPcs: Set<number>; label: string }>(() => {
+    const pv = this.previewChord();
+    if (!pv || this.reverseMode()) {
+      return { rootPc: null, targetPcs: new Set<number>(), label: '' };
+    }
+    const gt = this.theory.getGuideTonePitchClasses(pv.root, pv.chordId);
+    const set = new Set<number>([pv.root.pitchClass]);
+    if (gt.third) set.add(gt.third.pitchClass);
+    if (gt.seventh) set.add(gt.seventh.pitchClass);
+    return {
+      rootPc: pv.root.pitchClass,
+      targetPcs: set,
+      label: this.theory.formatChordName(pv.root, pv.chordId, this.lang())
+    };
+  });
 
   isFretInZone(fret: number): boolean {
     const range = this.fretRange();
@@ -80,6 +103,8 @@ export class FretboardComponent {
         inVoicing: isSelected,
         isReverseSelected: isSelected,
         isGuideTone: false,
+        isPreviewTarget: false,
+        isPreviewRoot: false,
         label: isSelected ? this.theory.formatPitchClassFallback(pc, this.lang()) : '',
         role: isSelected ? 'third' : 'none'
       };
@@ -123,8 +148,23 @@ export class FretboardComponent {
     }
 
     const isGuideTone = inChord && (role === 'third' || role === 'seventh');
+    const preview = this.previewTargets();
+    const isPreviewTarget = inZone && preview.targetPcs.has(pc);
+    const isPreviewRoot = inZone && preview.rootPc === pc;
 
-    return { midi, visible, inChord, inScale, inVoicing, isReverseSelected: false, isGuideTone, label, role };
+    return {
+      midi,
+      visible,
+      inChord,
+      inScale,
+      inVoicing,
+      isReverseSelected: false,
+      isGuideTone,
+      isPreviewTarget,
+      isPreviewRoot,
+      label,
+      role
+    };
   }
 
   getOpenStringLabel(stringIdx: number): string {

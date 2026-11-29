@@ -1,4 +1,60 @@
 <section class="song-panel">
+  @if (!hasSongs()) {
+    @if (isAnalyzing()) {
+      <div class="analysis-banner">
+        <span class="pulse-dot"></span>
+        <span>{{ analysisStatus() }}</span>
+      </div>
+    }
+
+    @if (importError()) {
+      <p class="error-banner">{{ importError() }}</p>
+    }
+
+    <!-- Écran d'onboarding lorsqu'aucun morceau n'est encore importé -->
+    <div
+      class="onboarding-card"
+      [class.dragging]="isDraggingFile()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)"
+      (drop)="onDropFile($event)">
+      <div class="onb-header">
+        <div class="onb-icon">♫</div>
+        <h2>{{ i18n.t('onb.title') }}</h2>
+        <p class="onb-sub">{{ i18n.t('onb.subtitle') }}</p>
+      </div>
+
+      <div class="onb-actions-grid">
+        <label class="onb-action primary" [class.disabled]="isAnalyzing()">
+          <span class="act-badge">{{ i18n.t('onb.mp3Badge') }}</span>
+          <strong>{{ i18n.t('onb.mp3Title') }}</strong>
+          <span class="act-desc">{{ i18n.t('onb.mp3Desc') }}</span>
+          <input type="file" accept=".mp3,audio/mpeg,audio/*" (change)="importMp3($event)" [disabled]="isAnalyzing()" hidden>
+        </label>
+
+        <button type="button" class="onb-action warm" (click)="createNewSong()" [disabled]="isAnalyzing()">
+          <span class="act-badge">{{ i18n.t('onb.chartBadge') }}</span>
+          <strong>{{ i18n.t('onb.chartTitle') }}</strong>
+          <span class="act-desc">{{ i18n.t('onb.chartDesc') }}</span>
+        </button>
+
+        <label class="onb-action violet" [class.disabled]="isAnalyzing()">
+          <span class="act-badge">{{ i18n.t('onb.jsonBadge') }}</span>
+          <strong>{{ i18n.t('onb.jsonTitle') }}</strong>
+          <span class="act-desc">{{ i18n.t('onb.jsonDesc') }}</span>
+          <input type="file" accept=".json,application/json" (change)="importJson($event)" [disabled]="isAnalyzing()" hidden>
+        </label>
+      </div>
+
+      <div class="onb-steps">
+        <span><strong>1.</strong> {{ i18n.t('onb.step1') }}</span>
+        <span class="step-sep">→</span>
+        <span><strong>2.</strong> {{ i18n.t('onb.step2') }}</span>
+        <span class="step-sep">→</span>
+        <span><strong>3.</strong> {{ i18n.t('onb.step3') }}</span>
+      </div>
+    </div>
+  } @else {
   <!-- Barre supérieure épurée -->
   <div class="song-top-bar">
     <div class="song-picker">
@@ -19,6 +75,20 @@
     </div>
 
     <div class="top-right-actions">
+      <button
+        type="button"
+        [class.active-btn]="voiceLeadingEnabled()"
+        (click)="voiceLeadingChange.emit(!voiceLeadingEnabled())"
+        [title]="i18n.t('vl.tip')">
+        {{ i18n.t('vl.btn') }}
+      </button>
+      <button
+        type="button"
+        [class.active-btn]="showCompatibleScales() || manualScaleOverride() !== null"
+        (click)="showCompatibleScales.set(!showCompatibleScales())"
+        [title]="i18n.t('scales.tip')">
+        {{ i18n.t('scales.btn') }}
+      </button>
       <button
         type="button"
         [class.active-btn]="showTransposeBar() || transposeSemitones() !== 0 || effectiveCapo() > 0"
@@ -114,6 +184,49 @@
       <span class="key-edit-icon">✎</span>
     </button>
   </div>
+
+  <!-- Barre Gammes compatibles pour la section / le morceau -->
+  @if (showCompatibleScales()) {
+    <div class="compatible-scales-bar">
+      <div class="cs-head">
+        <span class="cs-title">{{ i18n.t('scales.title') }}</span>
+        <div class="cs-scope-toggle">
+          <button
+            type="button"
+            [class.active]="compatibleScalesScope() === 'section'"
+            (click)="compatibleScalesScope.set('section')">
+            {{ i18n.t('scales.scopeSection') }}
+          </button>
+          <button
+            type="button"
+            [class.active]="compatibleScalesScope() === 'song'"
+            (click)="compatibleScalesScope.set('song')">
+            {{ i18n.t('scales.scopeSong') }}
+          </button>
+        </div>
+        @if (manualScaleOverride()) {
+          <button type="button" class="btn-tiny active" (click)="manualScaleOverride.set(null)">
+            ↺ {{ i18n.t('scales.resetSongKey') }}
+          </button>
+        }
+      </div>
+      <div class="cs-pills">
+        @for (sc of compatibleScales(); track sc.root.pitchClass + ':' + sc.scaleId) {
+          @let isActive = manualScaleOverride() !== null
+            && manualScaleOverride()!.root.pitchClass === sc.root.pitchClass
+            && manualScaleOverride()!.scaleId === sc.scaleId;
+          <button
+            type="button"
+            class="cs-pill"
+            [class.active]="isActive"
+            (click)="applySuggestedScale(sc)">
+            <span>{{ theory.formatNote(sc.root, lang()) }} {{ i18n.lang() === 'fr' ? sc.scaleNameFr : sc.scaleNameEn }}</span>
+            <span class="cs-pct">{{ sc.coveragePct }}%</span>
+          </button>
+        }
+      </div>
+    </div>
+  }
 
   <!-- Barre compacte d'édition de la tonalité du morceau -->
   @if (showKeyEditor()) {
@@ -537,6 +650,7 @@
         <button type="button" class="btn-apply" (click)="applyQuickText()">{{ i18n.t('player.apply') }}</button>
       </div>
     </div>
+  }
   }
 </section>
 

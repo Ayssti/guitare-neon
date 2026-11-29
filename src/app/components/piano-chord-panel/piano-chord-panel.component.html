@@ -2,7 +2,12 @@
   <div class="diagram-header">
     <div>
       <h3>{{ i18n.t('diagram.pianoTitle') }}</h3>
-      <span class="chord-title">{{ theory.formatChordName(chordRoot(), chordId(), lang()) }}</span>
+      <div class="title-line">
+        <span class="chord-title">{{ theory.formatChordName(chordRoot(), chordId(), lang()) }}</span>
+        @if (voiceLeading()) {
+          <span class="vl-badge" [title]="i18n.t('vl.tip')">VL</span>
+        }
+      </div>
     </div>
     <button type="button" class="btn-strum" (click)="playCurrentVoicing()" [disabled]="!currentVoicing()">
       {{ i18n.t('diagram.play') }}

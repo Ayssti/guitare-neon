@@ -21,6 +21,8 @@ interface PianoKeyView {
   inVoicing: boolean;
   isReverseSelected: boolean;
   isGuideTone: boolean;
+  isPreviewTarget: boolean;
+  isPreviewRoot: boolean;
   role: HarmonicRole;
   label: string;
   octaveMark: string;
@@ -49,10 +51,27 @@ export class PianoKeyboardComponent {
   readonly reverseMode = input<boolean>(false);
   readonly selectedMidiNotes = input<number[]>([]);
   readonly highlightGuideTones = input<boolean>(false);
+  readonly previewChord = input<{ root: NoteIdentity; chordId: string } | null>(null);
   readonly keyPick = output<number>();
 
   readonly showScaleOverlay = signal<boolean>(true);
   readonly highlightVoicingOnly = signal<boolean>(false);
+
+  readonly previewTargets = computed<{ rootPc: number | null; targetPcs: Set<number>; label: string }>(() => {
+    const pv = this.previewChord();
+    if (!pv || this.reverseMode()) {
+      return { rootPc: null, targetPcs: new Set<number>(), label: '' };
+    }
+    const gt = this.theory.getGuideTonePitchClasses(pv.root, pv.chordId);
+    const set = new Set<number>([pv.root.pitchClass]);
+    if (gt.third) set.add(gt.third.pitchClass);
+    if (gt.seventh) set.add(gt.seventh.pitchClass);
+    return {
+      rootPc: pv.root.pitchClass,
+      targetPcs: set,
+      label: this.theory.formatChordName(pv.root, pv.chordId, this.lang())
+    };
+  });
 
   // Clavier 3 octaves : Do3 (48) à Do6 (84) -> 22 touches blanches
   readonly whiteKeyWidth = 44;
@@ -102,6 +121,8 @@ export class PianoKeyboardComponent {
           inVoicing: picked,
           isReverseSelected: picked,
           isGuideTone: false,
+          isPreviewTarget: false,
+          isPreviewRoot: false,
           role: picked ? 'fifth' : 'none',
           label: picked ? this.theory.formatPitchClassFallback(pc, lang) : '',
           octaveMark
@@ -135,6 +156,9 @@ export class PianoKeyboardComponent {
       }
 
       const isGuideTone = inChord && (role === 'third' || role === 'seventh');
+      const preview = this.previewTargets();
+      const isPreviewTarget = preview.targetPcs.has(pc);
+      const isPreviewRoot = preview.rootPc === pc;
 
       keys.push({
         midi,
@@ -147,6 +171,8 @@ export class PianoKeyboardComponent {
         inVoicing,
         isReverseSelected: false,
         isGuideTone,
+        isPreviewTarget,
+        isPreviewRoot,
         role,
         label,
         octaveMark

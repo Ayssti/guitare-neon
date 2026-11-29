@@ -3,11 +3,16 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 20px;
+  gap: 14px;
+  padding: 13px 28px;
   background: linear-gradient(180deg, #083d4a 0%, var(--base02) 100%);
-  border-bottom: 1px solid rgba(42, 161, 152, 0.24);
-  box-shadow: 0 2px 12px rgba(0, 14, 20, 0.25);
+  border-bottom: 1px solid rgba(42, 161, 152, 0.22);
+  box-shadow: 0 2px 14px rgba(0, 14, 20, 0.25);
+
+  @media (max-width: 768px) {
+    padding: 10px 12px;
+    gap: 10px;
+  }
 }
 
 .brand {
@@ -94,5 +99,24 @@
 
 .tuning-select {
   font-size: 0.82rem;
-  min-width: 195px;
+  min-width: 180px;
+
+  @media (max-width: 768px) {
+    min-width: 140px;
+  }
+}
+
+.btn-lefty {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--base03);
+  border: 1px solid var(--border-color);
+  color: var(--base1);
+
+  &.active {
+    background: rgba(181, 137, 0, 0.2);
+    border-color: var(--yellow);
+    color: var(--yellow);
+  }
 }

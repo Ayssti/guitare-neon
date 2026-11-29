@@ -1,0 +1,26 @@
+{
+  "name": "GuitareNeon — Music Theory & Practice",
+  "short_name": "GuitareNeon",
+  "description": "Interactive guitar & piano music theory, chord voicings, MP3 chord analyzer & improvisation workstation.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#002b36",
+  "theme_color": "#002b36",
+  "categories": ["music", "education", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

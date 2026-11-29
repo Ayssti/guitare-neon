@@ -14,12 +14,14 @@ export class HeaderComponent {
   readonly instrumentMode = input<InstrumentMode>('guitar');
   readonly tunings = input<TuningDefinition[]>([]);
   readonly selectedTuningId = input<string>('standard');
+  readonly leftHanded = input<boolean>(false);
   readonly activeTab = input<'explorer' | 'songs'>('explorer');
 
   readonly langChange = output<NotationLang>();
   readonly displayModeChange = output<DisplayMode>();
   readonly instrumentModeChange = output<InstrumentMode>();
   readonly tuningChange = output<string>();
+  readonly leftHandedChange = output<boolean>();
   readonly tabChange = output<'explorer' | 'songs'>();
 
   readonly isDesktop = '__TAURI_INTERNALS__' in window;

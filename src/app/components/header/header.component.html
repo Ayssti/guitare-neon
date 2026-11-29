@@ -46,6 +46,15 @@
           <option [value]="t.id" [selected]="t.id === selectedTuningId()">{{ t.name }}</option>
         }
       </select>
+
+      <button
+        type="button"
+        class="btn-lefty"
+        [class.active]="leftHanded()"
+        (click)="leftHandedChange.emit(!leftHanded())"
+        [title]="i18n.t('header.leftHandedTip')">
+        ⇄ {{ i18n.t('header.leftHanded') }}
+      </button>
     }
 
     <div class="toggle-group" [title]="i18n.t('header.uiLangTitle')">

@@ -9,9 +9,6 @@
           {{ i18n.lang() === 'fr' ? p.nameFr : p.nameEn }}
         </button>
       }
-      <button type="button" class="btn-variant" (click)="nextVariant()">
-        {{ i18n.t('improv.variant') }}
-      </button>
     </div>
 
     <div class="improv-actions">
@@ -23,11 +20,45 @@
         [title]="i18n.t('improv.guideTonesTip')">
         {{ i18n.t('improv.guideTones') }}
       </button>
+      <button
+        type="button"
+        class="btn-vl"
+        [class.active]="voiceLeadingEnabled()"
+        (click)="voiceLeadingChange.emit(!voiceLeadingEnabled())"
+        [title]="i18n.t('vl.tip')">
+        {{ i18n.t('vl.btn') }}
+      </button>
+      <button
+        type="button"
+        class="btn-scales"
+        [class.active]="showCompatibleScales()"
+        (click)="showCompatibleScales.set(!showCompatibleScales())"
+        [title]="i18n.t('scales.tip')">
+        {{ i18n.t('scales.btn') }}
+      </button>
       <button type="button" class="btn-send" (click)="sendToSongPlayer()">
         {{ i18n.t('improv.sendToPlayer') }}
       </button>
     </div>
   </div>
+
+  @if (showCompatibleScales() && compatibleScales().length > 0) {
+    <div class="compatible-scales-strip">
+      <span class="cs-label">{{ i18n.t('scales.forProg') }}</span>
+      <div class="cs-pills">
+        @for (sc of compatibleScales(); track sc.root.pitchClass + ':' + sc.scaleId) {
+          <button
+            type="button"
+            class="cs-pill"
+            [class.active]="sc.root.pitchClass === keyRoot().pitchClass && sc.scaleId === scaleId()"
+            (click)="applyScale.emit({ root: sc.root, scaleId: sc.scaleId })">
+            <span>{{ theory.formatNote(sc.root, lang()) }} {{ i18n.lang() === 'fr' ? sc.scaleNameFr : sc.scaleNameEn }}</span>
+            <span class="cs-pct">{{ sc.coveragePct }}%</span>
+          </button>
+        }
+      </div>
+    </div>
+  }
 
   <div class="improv-playbar">
     <div class="play-controls">
@@ -39,14 +70,26 @@
         <input type="range" min="60" max="170" [ngModel]="bpm()" (ngModelChange)="bpm.set($event)">
       </label>
       <div class="mix-toggles">
+        <label><input type="checkbox" [(ngModel)]="drumsEnabled"> {{ i18n.t('improv.drums') }}</label>
         <label><input type="checkbox" [(ngModel)]="bassEnabled"> {{ i18n.t('improv.bass') }}</label>
         <label><input type="checkbox" [(ngModel)]="chordsEnabled"> {{ i18n.t('improv.chords') }}</label>
         <label><input type="checkbox" [(ngModel)]="clickEnabled"> {{ i18n.t('improv.click') }}</label>
       </div>
-      <span class="variant-name">
-        {{ i18n.lang() === 'fr' ? currentVariant().labelFr : currentVariant().labelEn }}
-        · {{ i18n.t('improv.inKey') }} {{ theory.formatNote(keyRoot(), lang()) }}
-      </span>
+      <div class="variant-picker">
+        <select
+          class="variant-select"
+          [ngModel]="variantIdx()"
+          (ngModelChange)="selectVariant($event)"
+          [attr.aria-label]="i18n.t('improv.variant')">
+          @for (v of currentPreset().variants; track $index) {
+            <option [ngValue]="$index">{{ i18n.lang() === 'fr' ? v.labelFr : v.labelEn }}</option>
+          }
+        </select>
+        <button type="button" class="btn-next-var" (click)="nextVariant()" [title]="i18n.t('improv.variant')">↻</button>
+        <span class="variant-key">
+          · {{ i18n.t('improv.inKey') }} {{ theory.formatNote(keyRoot(), lang()) }}
+        </span>
+      </div>
     </div>
 
     @if (currentStep(); as cur) {

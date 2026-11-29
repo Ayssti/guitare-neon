@@ -1,17 +1,21 @@
 .theory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
 }
 
 .panel {
   background: var(--base02);
   border: 1px solid var(--border-color);
   border-top: 2.5px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
   box-shadow: var(--panel-shadow);
+
+  @media (max-width: 768px) {
+    padding: 14px 14px;
+  }
 
   &.panel-scale {
     border-top-color: var(--cyan);
@@ -173,7 +177,7 @@
 }
 
 .diatonic-panel {
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .toggle-mini {

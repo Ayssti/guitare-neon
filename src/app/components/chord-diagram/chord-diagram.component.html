@@ -7,6 +7,9 @@
         @if (capoFret() > 0) {
           <span class="capo-badge">Capo {{ capoFret() }}</span>
         }
+        @if (voiceLeading()) {
+          <span class="vl-badge" [title]="i18n.t('vl.tip')">VL</span>
+        }
       </div>
     </div>
     <button type="button" class="btn-strum" (click)="strumCurrentVoicing()" [disabled]="!currentVoicing()">
@@ -32,7 +35,7 @@
         @if (voicing.baseFret === 1) {
           <line x1="30" y1="34" x2="164" y2="34" stroke="#eee8d5" stroke-width="5" stroke-linecap="round" />
         } @else {
-          <text x="6" y="55" fill="#93a1a1" font-size="11.5" font-weight="700">{{ voicing.baseFret }}fr</text>
+          <text [attr.x]="leftHanded() ? 168 : 6" y="55" fill="#93a1a1" font-size="11.5" font-weight="700">{{ voicing.baseFret }}fr</text>
         }
 
         @for (y of fretY; track $index) {
@@ -40,7 +43,7 @@
         }
 
         @for (x of stringX; track $index) {
-          <line [attr.x1]="x" y1="34" [attr.x2]="x" y2="194" stroke="#839496" [attr.stroke-width]="2.2 - $index * 0.22" />
+          <line [attr.x1]="getStringX($index)" y1="34" [attr.x2]="getStringX($index)" y2="194" stroke="#839496" [attr.stroke-width]="2.2 - $index * 0.22" />
         }
 
         @if (getBarreRect(voicing); as barre) {
@@ -57,17 +60,17 @@
 
         @for (fret of voicing.frets; track $index) {
           @if (fret === null) {
-            <text [attr.x]="stringX[$index]" y="22" text-anchor="middle" fill="#586e75" font-size="13" font-weight="700">×</text>
+            <text [attr.x]="getStringX($index)" y="22" text-anchor="middle" fill="#586e75" font-size="13" font-weight="700">×</text>
           } @else if (fret === 0) {
-            <circle [attr.cx]="stringX[$index]" cy="17" r="6.5" fill="none" [attr.stroke]="getDotColor($index, 0)" stroke-width="2.2" />
+            <circle [attr.cx]="getStringX($index)" cy="17" r="6.5" fill="none" [attr.stroke]="getDotColor($index, 0)" stroke-width="2.2" />
           } @else {
             <circle
-              [attr.cx]="stringX[$index]"
+              [attr.cx]="getStringX($index)"
               [attr.cy]="34 + (fret - voicing.baseFret + 0.5) * 32"
               r="11"
               [attr.fill]="getDotColor($index, fret)" />
             <text
-              [attr.x]="stringX[$index]"
+              [attr.x]="getStringX($index)"
               [attr.y]="34 + (fret - voicing.baseFret + 0.5) * 32 + 4"
               text-anchor="middle"
               fill="#fdf6e3"

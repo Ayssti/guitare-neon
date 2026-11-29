@@ -29,6 +29,8 @@ export class ChordDiagramComponent {
   readonly lang = input<NotationLang>('FR');
   readonly displayMode = input<DisplayMode>('NOTES');
   readonly capoFret = input<number>(0);
+  readonly leftHanded = input<boolean>(false);
+  readonly voiceLeading = input<boolean>(false);
 
   readonly voicingSelected = output<ChordVoicing | null>();
 
@@ -36,6 +38,7 @@ export class ChordDiagramComponent {
   readonly fretY = [34, 66, 98, 130, 162, 194];
 
   readonly categoryFilter = signal<CategoryFilter>('all');
+  private lastEmittedVoicing: ChordVoicing | null = null;
 
   readonly allVoicings = computed<ChordVoicing[]>(() =>
     this.theory.generateVoicings(this.chordRoot(), this.chordId(), this.tuning(), this.i18n.lang())
@@ -57,10 +60,15 @@ export class ChordDiagramComponent {
     return filtered.length > 0 ? filtered : all;
   });
 
-  // Réinitialise l'index à 0 dès que la liste de voicings change
+  // Réinitialise l'index à 0, ou sélectionne automatiquement le voicing le plus proche si Voice Leading est actif
   readonly selectedIndex = linkedSignal<ChordVoicing[], number>({
     source: this.voicings,
-    computation: () => 0
+    computation: (list) => {
+      if (!this.voiceLeading() || !this.lastEmittedVoicing || list.length <= 1) {
+        return 0;
+      }
+      return this.findClosestVoicingIndex(list, this.lastEmittedVoicing);
+    }
   });
 
   readonly currentVoicing = computed<ChordVoicing | null>(() =>
@@ -69,8 +77,58 @@ export class ChordDiagramComponent {
 
   constructor() {
     effect(() => {
-      this.voicingSelected.emit(this.currentVoicing());
+      const v = this.currentVoicing();
+      if (v) {
+        this.lastEmittedVoicing = v;
+      }
+      this.voicingSelected.emit(v);
     });
+  }
+
+  private getVoicingCenter(v: ChordVoicing): { avgFret: number; stringMask: number; avgString: number } {
+    let fretSum = 0;
+    let strSum = 0;
+    let count = 0;
+    let mask = 0;
+    v.frets.forEach((f, idx) => {
+      if (f !== null) {
+        fretSum += f === 0 ? 0.6 : f;
+        strSum += idx;
+        count++;
+        mask |= 1 << idx;
+      }
+    });
+    return {
+      avgFret: count > 0 ? fretSum / count : v.baseFret,
+      stringMask: mask,
+      avgString: count > 0 ? strSum / count : 2.5
+    };
+  }
+
+  private findClosestVoicingIndex(candidates: ChordVoicing[], prev: ChordVoicing): number {
+    const ref = this.getVoicingCenter(prev);
+    let bestIdx = 0;
+    let bestCost = Number.POSITIVE_INFINITY;
+
+    candidates.forEach((cand, idx) => {
+      const cur = this.getVoicingCenter(cand);
+      const fretDist = Math.abs(cur.avgFret - ref.avgFret);
+      const strDist = Math.abs(cur.avgString - ref.avgString);
+      // Bonus si le jeu de cordes correspond (idéal pour les triades sur le même groupe de 3 cordes)
+      const sameStringsBonus = cur.stringMask === ref.stringMask ? -1.4 : 0;
+      const sameCategoryBonus = cand.category === prev.category ? -0.6 : 0;
+      const cost = fretDist * 2.2 + strDist * 1.15 + sameStringsBonus + sameCategoryBonus;
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestIdx = idx;
+      }
+    });
+
+    return bestIdx;
+  }
+
+  getStringX(stringIdx: number): number {
+    return this.leftHanded() ? this.stringX[5 - stringIdx] : this.stringX[stringIdx];
   }
 
   setFilter(filter: CategoryFilter): void {
@@ -98,8 +156,9 @@ export class ChordDiagramComponent {
       .map((f, idx) => (f === barreFret ? idx : -1))
       .filter(idx => idx >= 0);
     if (indices.length < 2) return null;
-    const x1 = this.stringX[indices[0]];
-    const x2 = this.stringX[indices[indices.length - 1]];
+    const xs = indices.map(idx => this.getStringX(idx));
+    const x1 = Math.min(...xs);
+    const x2 = Math.max(...xs);
     const y = 34 + (barreFret - voicing.baseFret + 0.5) * 32;
     return { x: x1 - 11, y: y - 9, width: x2 - x1 + 22 };
   }

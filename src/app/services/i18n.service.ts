@@ -234,9 +234,26 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'improv.sendToPlayer': '→ Ouvrir dans le Lecteur',
     'improv.targets': 'Cibles :',
     'improv.nextTargets': 'Suivant :',
+    'improv.drums': 'Batterie',
     'improv.bass': 'Basse',
     'improv.chords': 'Accords',
     'improv.click': 'Clic',
+
+    'header.leftHanded': 'Gaucher',
+    'header.leftHandedTip': 'Inverser le manche et les diagrammes pour gaucher',
+
+    'vl.btn': 'Voice Leading',
+    'vl.tip': 'Choisit automatiquement le voicing / la triade le plus proche au changement d\'accord',
+
+    'preview.next': '→ Suivant :',
+
+    'scales.btn': 'Gammes',
+    'scales.tip': 'Analyser les gammes et modes compatibles avec cette progression',
+    'scales.title': 'Gammes compatibles',
+    'scales.forProg': 'Gammes pour cette progression :',
+    'scales.scopeSection': 'Section active',
+    'scales.scopeSong': 'Tout le morceau',
+    'scales.resetSongKey': 'Tonalité du morceau',
 
     'transpose.btn': 'Transp. / Capo',
     'transpose.label': 'Transposition :',
@@ -250,7 +267,23 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'transpose.mp3PitchNote': 'Pitch-shift MP3 actif',
     'player.editKeyTip': 'Modifier la tonalité du morceau',
     'player.songKeyTitle': 'Tonalité du morceau :',
-    'player.redetectWithKey': '↻ Re-détecter les accords dans cette tonalité'
+    'player.redetectWithKey': '↻ Re-détecter les accords dans cette tonalité',
+
+    // Onboarding lecteur de morceaux
+    'onb.title': 'Aucun morceau importé pour le moment',
+    'onb.subtitle': 'Importez un fichier audio MP3 (glisser-déposer accepté) pour détecter automatiquement le BPM, la tonalité et les accords, ou créez votre propre grille.',
+    'onb.mp3Badge': 'Analyse auto',
+    'onb.mp3Title': '♫ Importer un MP3',
+    'onb.mp3Desc': 'Détecte le tempo, la tonalité, la grille d\'accords et les sections (100 % local).',
+    'onb.chartBadge': 'Éditeur',
+    'onb.chartTitle': '+ Créer une grille',
+    'onb.chartDesc': 'Saisissez vos propres accords, sections et modulations avec lecture synthé.',
+    'onb.jsonBadge': 'Sauvegarde',
+    'onb.jsonTitle': 'Importer un JSON',
+    'onb.jsonDesc': 'Restaurez une bibliothèque de morceaux exportée depuis GuitareNeon.',
+    'onb.step1': 'Importez un MP3 ou créez une grille',
+    'onb.step2': 'Suivez le manche, les voicings et degrés romains',
+    'onb.step3': 'Bouclez une section, transposez ou activez le Capo'
   },
   en: {
     // Header
@@ -481,9 +514,26 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'improv.sendToPlayer': '→ Open in Player',
     'improv.targets': 'Targets:',
     'improv.nextTargets': 'Next:',
+    'improv.drums': 'Drums',
     'improv.bass': 'Bass',
     'improv.chords': 'Chords',
     'improv.click': 'Click',
+
+    'header.leftHanded': 'Lefty',
+    'header.leftHandedTip': 'Mirror fretboard and chord diagrams for left-handed players',
+
+    'vl.btn': 'Voice Leading',
+    'vl.tip': 'Automatically select the closest chord voicing / triad on chord changes',
+
+    'preview.next': '→ Next:',
+
+    'scales.btn': 'Scales',
+    'scales.tip': 'Find compatible scales and modes for this progression',
+    'scales.title': 'Compatible Scales',
+    'scales.forProg': 'Scales for this progression:',
+    'scales.scopeSection': 'Active section',
+    'scales.scopeSong': 'Full song',
+    'scales.resetSongKey': 'Song key',
 
     'transpose.btn': 'Transpose / Capo',
     'transpose.label': 'Transpose:',
@@ -497,7 +547,23 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'transpose.mp3PitchNote': 'MP3 pitch-shift active',
     'player.editKeyTip': 'Change song key',
     'player.songKeyTitle': 'Song key:',
-    'player.redetectWithKey': '↻ Re-detect chords in this key'
+    'player.redetectWithKey': '↻ Re-detect chords in this key',
+
+    // Song player onboarding
+    'onb.title': 'No songs imported yet',
+    'onb.subtitle': 'Drop or import an MP3 track to automatically detect BPM, key, chords & structure — or start building your own custom chord chart.',
+    'onb.mp3Badge': 'Auto analysis',
+    'onb.mp3Title': '♫ Import an MP3',
+    'onb.mp3Desc': 'Automatically detects tempo, key, chord grid & song sections (100% local).',
+    'onb.chartBadge': 'Editor',
+    'onb.chartTitle': '+ Create a Blank Chart',
+    'onb.chartDesc': 'Write your own chords, sections and modulations with built-in playback.',
+    'onb.jsonBadge': 'Backup',
+    'onb.jsonTitle': 'Import JSON Library',
+    'onb.jsonDesc': 'Restore a previously exported GuitareNeon song collection.',
+    'onb.step1': 'Import an MP3 or create a chart',
+    'onb.step2': 'Follow synced fretboard, voicings & Roman degrees',
+    'onb.step3': 'Loop sections, transpose or enable Virtual Capo'
   }
 };
 
@@ -512,7 +578,7 @@ export class I18nService {
     } catch {
       // ignore
     }
-    return 'fr';
+    return 'en';
   }
 
   setLang(lang: UiLang): void {

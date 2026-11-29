@@ -5,11 +5,13 @@
     [instrumentMode]="instrumentMode()"
     [tunings]="theory.tunings"
     [selectedTuningId]="selectedTuningId()"
+    [leftHanded]="leftHanded()"
     [activeTab]="activeTab()"
     (langChange)="lang.set($event)"
     (displayModeChange)="displayMode.set($event)"
     (instrumentModeChange)="onInstrumentModeChange($event)"
     (tuningChange)="selectedTuningId.set($event)"
+    (leftHandedChange)="onLeftHandedChange($event)"
     (tabChange)="onTabChange($event)">
   </app-header>
 
@@ -20,6 +22,8 @@
         [tuning]="currentTuning()"
         [instrumentMode]="instrumentMode()"
         [initialSongId]="pendingSongId()"
+        [voiceLeadingEnabled]="voiceLeadingMode()"
+        (voiceLeadingChange)="voiceLeadingMode.set($event)"
         (stateSync)="onSongStateSync($event)">
       </app-song-player>
     } @else {
@@ -64,8 +68,12 @@
           [scaleId]="scaleId()"
           [lang]="lang()"
           [guideTonesEnabled]="guideTonesMode()"
+          [voiceLeadingEnabled]="voiceLeadingMode()"
           (guideTonesChange)="guideTonesMode.set($event)"
+          (voiceLeadingChange)="voiceLeadingMode.set($event)"
           (chordFocus)="onChordSelect($event)"
+          (previewChordChange)="previewChord.set($event)"
+          (applyScale)="onImprovApplyScale($event)"
           (openInPlayer)="onOpenGeneratedInPlayer($event)">
         </app-improv-progression>
       }
@@ -112,6 +120,8 @@
           [activeChordRoot]="activeChordRoot()"
           [activeChordId]="activeChordId()"
           [activeVoicing]="activeVoicing()"
+          [leftHanded]="leftHanded()"
+          [previewChord]="previewChord()"
           [reverseMode]="reverseMode()"
           [selectedFrets]="selectedGuitarFrets()"
           [highlightGuideTones]="guideTonesMode()"
@@ -125,6 +135,8 @@
           [lang]="lang()"
           [displayMode]="displayMode()"
           [capoFret]="activeCapoFret()"
+          [leftHanded]="leftHanded()"
+          [voiceLeading]="voiceLeadingMode()"
           (voicingSelected)="activeVoicing.set($event)">
         </app-chord-diagram>
       } @else {
@@ -136,6 +148,7 @@
           [activeChordRoot]="activeChordRoot()"
           [activeChordId]="activeChordId()"
           [activeVoicing]="activePianoVoicing()"
+          [previewChord]="previewChord()"
           [reverseMode]="reverseMode()"
           [selectedMidiNotes]="selectedPianoMidi()"
           [highlightGuideTones]="guideTonesMode()"
@@ -147,6 +160,7 @@
           [chordId]="activeChordId()"
           [lang]="lang()"
           [displayMode]="displayMode()"
+          [voiceLeading]="voiceLeadingMode()"
           (voicingSelected)="activePianoVoicing.set($event)">
         </app-piano-chord-panel>
       }

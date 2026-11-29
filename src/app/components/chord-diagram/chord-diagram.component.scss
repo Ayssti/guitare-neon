@@ -2,12 +2,12 @@
   background: linear-gradient(180deg, rgba(181, 137, 0, 0.065) 0%, var(--base02) 40%);
   border: 1px solid var(--border-color);
   border-top: 2.5px solid var(--yellow);
-  border-radius: var(--radius-md);
-  padding: 14px;
+  border-radius: var(--radius-lg);
+  padding: 18px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 235px;
+  min-width: 242px;
   box-shadow: var(--panel-shadow);
 }
 
@@ -45,6 +45,16 @@
     background: rgba(181, 137, 0, 0.25);
     color: var(--yellow);
     border: 1px solid rgba(181, 137, 0, 0.45);
+  }
+
+  .vl-badge {
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(42, 161, 152, 0.22);
+    color: var(--cyan);
+    border: 1px solid rgba(42, 161, 152, 0.5);
   }
 }
 

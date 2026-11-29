@@ -1,13 +1,13 @@
 .improv-panel {
   background: linear-gradient(180deg, rgba(133, 153, 0, 0.07) 0%, var(--base02) 45%);
-  border: 1px solid rgba(42, 161, 152, 0.35);
+  border: 1px solid rgba(42, 161, 152, 0.32);
   border-top: 2.5px solid var(--green);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
-  margin-bottom: 14px;
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 13px;
   box-shadow: var(--panel-shadow);
 }
 
@@ -16,17 +16,17 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .style-pills, .improv-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 
   button {
-    padding: 5px 10px;
+    padding: 6px 11px;
     font-size: 0.78rem;
     font-weight: 600;
     background: var(--base03);
@@ -51,9 +51,69 @@
     color: var(--yellow);
   }
 
+  .btn-vl.active {
+    background: rgba(42, 161, 152, 0.22);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .btn-scales.active {
+    background: rgba(108, 113, 196, 0.24);
+    border-color: var(--violet);
+    color: #c8ccff;
+  }
+
   .btn-send {
     color: var(--cyan);
     border-color: rgba(42, 161, 152, 0.45);
+  }
+}
+
+.compatible-scales-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(108, 113, 196, 0.1);
+  border: 1px solid rgba(108, 113, 196, 0.35);
+
+  .cs-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--base1);
+  }
+
+  .cs-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cs-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    background: var(--base03);
+    border: 1px solid var(--border-color);
+    color: var(--base2);
+
+    .cs-pct {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--cyan);
+    }
+
+    &.active, &:hover {
+      border-color: var(--violet);
+      background: rgba(108, 113, 196, 0.22);
+      color: var(--base3);
+    }
   }
 }
 
@@ -105,9 +165,34 @@
     }
   }
 
-  .variant-name {
-    font-size: 0.76rem;
-    color: var(--base01);
+  .variant-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    .variant-select {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      background: var(--base02);
+      color: var(--base3);
+      border-color: rgba(42, 161, 152, 0.35);
+      max-width: 240px;
+    }
+
+    .btn-next-var {
+      padding: 3px 8px;
+      font-size: 0.8rem;
+      background: var(--base02);
+      color: var(--cyan);
+      border-color: rgba(42, 161, 152, 0.4);
+    }
+
+    .variant-key {
+      font-size: 0.76rem;
+      color: var(--base01);
+      white-space: nowrap;
+    }
   }
 
   .mix-toggles {
