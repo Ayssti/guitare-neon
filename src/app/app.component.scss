@@ -1,0 +1,54 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% -10%, rgba(42, 161, 152, 0.08), transparent 55%), var(--base03);
+}
+
+.main-content {
+  flex: 1;
+  padding: 14px 20px 24px;
+  max-width: 1600px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.explorer-tools-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tool-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--base02);
+  border: 1px solid var(--border-color);
+  color: var(--base1);
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+
+  &:hover {
+    border-color: var(--cyan);
+    color: var(--base3);
+  }
+
+  &.active {
+    background: rgba(42, 161, 152, 0.2);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+}
+
+.workspace-row {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+
+  @media (max-width: 1080px) {
+    flex-direction: column;
+  }
+}

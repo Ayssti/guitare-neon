@@ -1,0 +1,113 @@
+<section class="piano-panel">
+  <div class="piano-toolbar">
+    <div class="legend">
+      <span class="leg-item"><i class="dot root"></i> {{ i18n.t('legend.root') }}</span>
+      <span class="leg-item"><i class="dot third"></i> {{ i18n.t('legend.third') }}</span>
+      <span class="leg-item"><i class="dot fifth"></i> {{ i18n.t('legend.fifth') }}</span>
+      <span class="leg-item"><i class="dot seventh"></i> {{ i18n.t('legend.seventh') }}</span>
+      <span class="leg-item"><i class="dot extension"></i> {{ i18n.t('legend.extension') }}</span>
+      <span class="leg-item"><i class="dot scale"></i> {{ i18n.t('legend.scale') }}</span>
+    </div>
+
+    <div class="piano-controls">
+      <label class="check-opt">
+        <input type="checkbox" [checked]="showScaleOverlay()" (change)="showScaleOverlay.set($any($event.target).checked)">
+        {{ i18n.t('board.showScale') }}
+      </label>
+      <label class="check-opt">
+        <input type="checkbox" [checked]="highlightVoicingOnly()" (change)="highlightVoicingOnly.set($any($event.target).checked)">
+        {{ i18n.t('board.voicingOnly') }}
+      </label>
+    </div>
+  </div>
+
+  <div class="piano-scroll">
+    <svg [attr.viewBox]="'0 0 ' + svgWidth + ' ' + svgHeight" class="piano-svg" role="img" [attr.aria-label]="i18n.t('board.pianoAria')">
+      <!-- Touches blanches -->
+      @for (key of whiteKeys(); track key.midi) {
+        <g class="piano-key white-key" [class.in-voicing]="key.inVoicing" (click)="playKey(key.midi)">
+          <rect
+            [attr.x]="key.x + 1"
+            y="4"
+            [attr.width]="key.width - 2"
+            [attr.height]="key.height"
+            rx="4"
+            [attr.fill]="key.inVoicing ? '#f5eed8' : '#e6dfd0'"
+            [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : '#073642'"
+            [attr.stroke-width]="key.inVoicing ? 2.5 : 1.2" />
+
+          @if (key.octaveMark) {
+            <text
+              [attr.x]="key.x + key.width / 2"
+              y="181"
+              text-anchor="middle"
+              fill="#657b83"
+              font-size="9.5"
+              font-weight="700">
+              {{ key.octaveMark }}
+            </text>
+          }
+
+          @if (key.visible) {
+            @let gtActive = highlightGuideTones();
+            <circle
+              [attr.cx]="key.x + key.width / 2"
+              cy="148"
+              [attr.r]="gtActive && key.isGuideTone ? 15.5 : (key.inChord ? 14 : 11)"
+              [attr.fill]="getRoleColor(key.role)"
+              [attr.opacity]="gtActive ? (key.isGuideTone ? 1 : 0.32) : (key.inChord ? 1 : 0.78)"
+              [attr.stroke]="gtActive && key.isGuideTone ? '#b58900' : (key.inVoicing ? '#fdf6e3' : 'none')"
+              [attr.stroke-width]="gtActive && key.isGuideTone ? 2.8 : 2.2" />
+            <text
+              [attr.x]="key.x + key.width / 2"
+              y="152"
+              text-anchor="middle"
+              fill="#fdf6e3"
+              [attr.opacity]="gtActive && !key.isGuideTone ? 0.5 : 1"
+              [attr.font-size]="key.inChord ? 10 : 8.8"
+              font-weight="700">
+              {{ key.label }}
+            </text>
+          }
+        </g>
+      }
+
+      <!-- Touches noires -->
+      @for (key of blackKeys(); track key.midi) {
+        <g class="piano-key black-key" [class.in-voicing]="key.inVoicing" (click)="playKey(key.midi)">
+          <rect
+            [attr.x]="key.x"
+            y="4"
+            [attr.width]="key.width"
+            [attr.height]="key.height"
+            rx="3.5"
+            [attr.fill]="key.inVoicing ? '#154452' : '#002b36'"
+            [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : '#001a21'"
+            [attr.stroke-width]="key.inVoicing ? 2.2 : 1.2" />
+
+          @if (key.visible) {
+            @let gtActive = highlightGuideTones();
+            <circle
+              [attr.cx]="key.x + key.width / 2"
+              cy="94"
+              [attr.r]="gtActive && key.isGuideTone ? 13 : (key.inChord ? 12 : 9.5)"
+              [attr.fill]="getRoleColor(key.role)"
+              [attr.opacity]="gtActive ? (key.isGuideTone ? 1 : 0.32) : (key.inChord ? 1 : 0.82)"
+              [attr.stroke]="gtActive && key.isGuideTone ? '#b58900' : (key.inVoicing ? '#fdf6e3' : 'none')"
+              [attr.stroke-width]="gtActive && key.isGuideTone ? 2.5 : 2" />
+            <text
+              [attr.x]="key.x + key.width / 2"
+              y="97.5"
+              text-anchor="middle"
+              fill="#fdf6e3"
+              [attr.opacity]="gtActive && !key.isGuideTone ? 0.5 : 1"
+              [attr.font-size]="key.inChord ? 8.5 : 7.6"
+              font-weight="700">
+              {{ key.label }}
+            </text>
+          }
+        </g>
+      }
+    </svg>
+  </div>
+</section>

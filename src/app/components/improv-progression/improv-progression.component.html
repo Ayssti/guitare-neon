@@ -1,0 +1,90 @@
+<section class="improv-panel">
+  <div class="improv-top">
+    <div class="style-pills">
+      @for (p of theory.progressions; track p.styleId) {
+        <button
+          type="button"
+          [class.active]="selectedStyleId() === p.styleId"
+          (click)="selectStyle(p.styleId)">
+          {{ i18n.lang() === 'fr' ? p.nameFr : p.nameEn }}
+        </button>
+      }
+      <button type="button" class="btn-variant" (click)="nextVariant()">
+        {{ i18n.t('improv.variant') }}
+      </button>
+    </div>
+
+    <div class="improv-actions">
+      <button
+        type="button"
+        class="btn-guide"
+        [class.active]="guideTonesEnabled()"
+        (click)="guideTonesChange.emit(!guideTonesEnabled())"
+        [title]="i18n.t('improv.guideTonesTip')">
+        {{ i18n.t('improv.guideTones') }}
+      </button>
+      <button type="button" class="btn-send" (click)="sendToSongPlayer()">
+        {{ i18n.t('improv.sendToPlayer') }}
+      </button>
+    </div>
+  </div>
+
+  <div class="improv-playbar">
+    <div class="play-controls">
+      <button type="button" class="btn-play" [class.playing]="isPlaying()" (click)="togglePlay()">
+        {{ isPlaying() ? i18n.t('player.stop') : i18n.t('player.play') }}
+      </button>
+      <label class="bpm-mini">
+        <span>{{ bpm() }} BPM</span>
+        <input type="range" min="60" max="170" [ngModel]="bpm()" (ngModelChange)="bpm.set($event)">
+      </label>
+      <div class="mix-toggles">
+        <label><input type="checkbox" [(ngModel)]="bassEnabled"> {{ i18n.t('improv.bass') }}</label>
+        <label><input type="checkbox" [(ngModel)]="chordsEnabled"> {{ i18n.t('improv.chords') }}</label>
+        <label><input type="checkbox" [(ngModel)]="clickEnabled"> {{ i18n.t('improv.click') }}</label>
+      </div>
+      <span class="variant-name">
+        {{ i18n.lang() === 'fr' ? currentVariant().labelFr : currentVariant().labelEn }}
+        · {{ i18n.t('improv.inKey') }} {{ theory.formatNote(keyRoot(), lang()) }}
+      </span>
+    </div>
+
+    @if (currentStep(); as cur) {
+      <div class="guide-strip">
+        <span class="gt-lbl">{{ i18n.t('improv.targets') }}</span>
+        <strong class="gt-val">{{ formatGuideTones(cur) }}</strong>
+        @if (nextStep(); as nxt) {
+          <span class="gt-arrow">→</span>
+          <span class="gt-lbl">{{ i18n.t('improv.nextTargets') }}</span>
+          <span class="gt-next">{{ formatGuideTones(nxt) }}</span>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="steps-row">
+    @for (st of generatedSteps(); track $index) {
+      @let parts = theory.formatChordParts(st.root, st.chordId, lang());
+      <button
+        type="button"
+        class="step-card"
+        [class.active]="$index === activeStepIdx()"
+        (click)="focusStep($index, true)">
+        <div class="step-top">
+          <span class="step-num">M{{ $index + 1 }}</span>
+          <span class="step-roman">{{ st.roman }}</span>
+        </div>
+        <strong class="step-chord">
+          {{ parts.rootLabel }}@if (parts.qualityLabel) {<span class="qual">{{ parts.separator }}{{ parts.qualityLabel }}</span>}
+        </strong>
+        @if (st.third || st.seventh) {
+          <span class="step-gt">
+            @if (st.third) { <span class="gt-3">{{ theory.formatNote(st.third, lang()) }}</span> }
+            @if (st.third && st.seventh) { · }
+            @if (st.seventh) { <span class="gt-7">{{ theory.formatNote(st.seventh, lang()) }}</span> }
+          </span>
+        }
+      </button>
+    }
+  </div>
+</section>

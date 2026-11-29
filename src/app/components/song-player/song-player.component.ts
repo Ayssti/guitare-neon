@@ -1,0 +1,1337 @@
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { InstrumentMode, NotationLang, NoteIdentity, Song, SongMeasure, TuningDefinition } from '../../models/music.models';
+import { MusicTheoryService } from '../../services/music-theory.service';
+import { AudioEngineService } from '../../services/audio-engine.service';
+import { SongStorageService } from '../../services/song-storage.service';
+import { AudioStorageService } from '../../services/audio-storage.service';
+import { AudioAnalysisService } from '../../services/audio-analysis.service';
+import { AudioPitchShifter } from '../../services/audio-pitch-shifter';
+import { I18nService } from '../../services/i18n.service';
+import { SongLibraryComponent } from '../song-library/song-library.component';
+
+export interface ActiveSongState {
+  keyRoot: NoteIdentity;
+  scaleId: string;
+  chordRoot: NoteIdentity;
+  chordId: string;
+  capoFret?: number;
+}
+
+export type SectionKind = 'intro' | 'verse' | 'prechorus' | 'chorus' | 'bridge' | 'outro' | 'default';
+
+export interface SongSectionGroup {
+  index: number;
+  title: string;
+  rawTitle: string;
+  kind: SectionKind;
+  startIdx: number;
+  endIdx: number; // inclusif
+  measures: { measure: SongMeasure; globalIndex: number }[];
+  chordPreview: string;
+}
+
+@Component({
+  selector: 'app-song-player',
+  imports: [FormsModule, SongLibraryComponent],
+  templateUrl: './song-player.component.html',
+  styleUrl: './song-player.component.scss'
+})
+export class SongPlayerComponent implements OnInit, OnDestroy {
+  readonly theory = inject(MusicTheoryService);
+  readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioEngineService);
+  private readonly storage = inject(SongStorageService);
+  private readonly audioStorage = inject(AudioStorageService);
+  private readonly audioAnalysis = inject(AudioAnalysisService);
+
+  readonly sectionsContainer = viewChild<ElementRef<HTMLDivElement>>('sectionsContainer');
+
+  readonly lang = input<NotationLang>('FR');
+  readonly tuning = input.required<TuningDefinition>();
+  readonly instrumentMode = input<InstrumentMode>('guitar');
+  readonly initialSongId = input<string | null>(null);
+  readonly stateSync = output<ActiveSongState>();
+
+  readonly songs = signal<Song[]>([]);
+  readonly selectedSongId = signal<string>('');
+  readonly currentMeasureIdx = signal<number>(0);
+  readonly currentBeat = signal<number>(0);
+  readonly isPlaying = signal<boolean>(false);
+
+  metronomeEnabled = true;
+  accompanimentEnabled = true;
+  loopEnabled = true;
+
+  // Panneaux pliables pour garder l'interface légère
+  readonly showLibrary = signal<boolean>(false);
+  readonly showQuickEditor = signal<boolean>(false);
+  readonly showStructureEditor = signal<boolean>(false);
+  readonly showMp3Calibration = signal<boolean>(false);
+  readonly showTransposeBar = signal<boolean>(false);
+  readonly showKeyEditor = signal<boolean>(false);
+  readonly transposeSemitones = signal<number>(0);
+  readonly capoFret = signal<number>(0);
+  readonly capoOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  quickText = '';
+  readonly editingMeasureIdx = signal<number | null>(null);
+  readonly importError = signal<string>('');
+
+  // Vue structurée
+  readonly viewMode = signal<'structured' | 'grid'>('structured');
+  readonly collapsedSections = signal<Set<number>>(new Set());
+  readonly loopedSectionIdx = signal<number | null>(null);
+
+  // État audio MP3 & BPM par défaut
+  readonly isAnalyzing = signal<boolean>(false);
+  readonly analysisStatus = signal<string>('');
+  readonly hasAudioLoaded = signal<boolean>(false);
+  readonly audioCurrentTime = signal<number>(0);
+  readonly audioDuration = signal<number>(0);
+  readonly audioPlaybackRate = signal<number>(1);
+  readonly initialSongBpm = signal<number>(120);
+  audioVolume = 0.85;
+
+  private beatTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private lastBeatTimeMs = 0;
+  private rafId: number | null = null;
+  private audioSyncIntervalId: ReturnType<typeof setInterval> | null = null;
+  private audioEl: HTMLAudioElement | null = null;
+  private pitchShifter: AudioPitchShifter | null = null;
+  private currentAudioUrl: string | null = null;
+  private lastSyncedMeasure = -1;
+  private lastSyncedBeat = -1;
+  private lastLoopSeekMs = 0;
+
+  readonly activeSong = computed<Song>(() => {
+    const list = this.songs();
+    return list.find(s => s.id === this.selectedSongId()) ?? list[0];
+  });
+
+  readonly defaultBpm = computed<number>(() => {
+    const song = this.activeSong();
+    if (!song) return 120;
+    return song.audioTrackId ? Math.round(song.audioOriginalBpm || this.initialSongBpm()) : this.initialSongBpm();
+  });
+
+  readonly songSections = computed<SongSectionGroup[]>(() => {
+    const song = this.activeSong();
+    const lang = this.lang();
+    if (!song || song.measures.length === 0) return [];
+
+    const groups: SongSectionGroup[] = [];
+    let current: SongSectionGroup | null = null;
+
+    song.measures.forEach((measure, idx) => {
+      const hasSectionMarker = measure.section !== undefined;
+      if (hasSectionMarker || !current) {
+        const rawTitle = measure.section ?? this.i18n.t('player.gridDefault');
+        const title = rawTitle.trim() || this.i18n.t('player.gridDefault');
+        current = {
+          index: groups.length,
+          title,
+          rawTitle,
+          kind: this.classifySectionKind(title),
+          startIdx: idx,
+          endIdx: idx,
+          measures: [{ measure, globalIndex: idx }],
+          chordPreview: ''
+        };
+        groups.push(current);
+      } else {
+        current.endIdx = idx;
+        current.measures.push({ measure, globalIndex: idx });
+      }
+    });
+
+    for (const g of groups) {
+      const previewChords = g.measures
+        .slice(0, 4)
+        .map(item => {
+          const parsed = this.theory.parseChordSymbol(item.measure.chord);
+          return parsed ? this.theory.formatChordName(parsed.root, parsed.chordId, lang) : item.measure.chord;
+        });
+      g.chordPreview = previewChords.join(' · ') + (g.measures.length > 4 ? ' …' : '');
+    }
+
+    return groups;
+  });
+
+  readonly activeSectionIndex = computed<number>(() => {
+    const cur = this.currentMeasureIdx();
+    const sections = this.songSections();
+    const found = sections.findIndex(s => cur >= s.startIdx && cur <= s.endIdx);
+    return found >= 0 ? found : 0;
+  });
+
+  readonly effectiveContext = computed<{ keyRootStr: string; scaleId: string }>(() => {
+    const song = this.activeSong();
+    if (!song) return { keyRootStr: 'C', scaleId: 'major' };
+    let keyRootStr = song.defaultKeyRoot;
+    let scaleId = song.defaultScaleId;
+    const idxLimit = this.currentMeasureIdx();
+    for (let i = 0; i <= idxLimit && i < song.measures.length; i++) {
+      const m = song.measures[i];
+      if (m.keyRoot) keyRootStr = m.keyRoot;
+      if (m.keyScaleId) scaleId = m.keyScaleId;
+    }
+    return { keyRootStr, scaleId };
+  });
+
+  readonly effectiveCapo = computed<number>(() =>
+    this.instrumentMode() === 'guitar' ? this.capoFret() : 0
+  );
+
+  // Décalage des formes d'accords affichées (transposition réelle moins le Capo virtuel)
+  readonly displaySemitoneShift = computed<number>(() =>
+    this.transposeSemitones() - this.effectiveCapo()
+  );
+
+  constructor() {
+    // Garantit que le manche, le piano et le diagramme d'accord reflètent TOUJOURS la mesure active (+ Transposition / Capo)
+    effect(() => {
+      const song = this.activeSong();
+      const idx = this.currentMeasureIdx();
+      const ctx = this.effectiveContext();
+      const displayShift = this.displaySemitoneShift();
+      const capo = this.effectiveCapo();
+      const measure = song?.measures[idx];
+      if (!measure) return;
+
+      const rawKeyRoot = this.theory.parseRootString(ctx.keyRootStr);
+      const keyRoot = displayShift ? this.theory.transposeNote(rawKeyRoot, displayShift) : rawKeyRoot;
+      const parsedChord = this.theory.parseChordSymbol(measure.chord);
+      const rawChordRoot = parsedChord ? parsedChord.root : rawKeyRoot;
+      const chordRoot = displayShift ? this.theory.transposeNote(rawChordRoot, displayShift) : rawChordRoot;
+      const chordId = parsedChord ? parsedChord.chordId : 'maj';
+
+      this.stateSync.emit({
+        keyRoot,
+        scaleId: ctx.scaleId,
+        chordRoot,
+        chordId,
+        capoFret: capo
+      });
+    });
+  }
+
+  ngOnInit(): void {
+    const loaded = this.storage.loadSongs();
+    this.songs.set(loaded);
+    const requested = this.initialSongId();
+    if (requested && loaded.some(s => s.id === requested)) {
+      this.selectSong(requested);
+    } else if (loaded.length > 0) {
+      this.selectSong(loaded[0].id);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.stop();
+    this.unloadAudioElement();
+  }
+
+  private classifySectionKind(title: string): SectionKind {
+    const lower = title.toLowerCase();
+    if (lower.includes('intro')) return 'intro';
+    if (lower.includes('outro') || lower.includes('fin') || lower.includes('coda')) return 'outro';
+    if (lower.includes('pré-refrain') || lower.includes('pre-refrain') || lower.includes('pre-chorus')) return 'prechorus';
+    if (lower.includes('refrain') || lower.includes('chorus')) return 'chorus';
+    if (lower.includes('pont') || lower.includes('bridge') || lower.includes('solo') || lower.includes('modulation') || lower.includes('turnaround') || lower.includes('interlude')) return 'bridge';
+    if (lower.includes('couplet') || lower.includes('verse') || lower.startsWith('partie') || lower.startsWith('a ')) return 'verse';
+    return 'default';
+  }
+
+  selectSong(id: string): void {
+    this.stop();
+    this.selectedSongId.set(id);
+    this.currentMeasureIdx.set(0);
+    this.currentBeat.set(0);
+    this.editingMeasureIdx.set(null);
+    this.collapsedSections.set(new Set());
+    this.loopedSectionIdx.set(null);
+    this.showMp3Calibration.set(false);
+    this.showKeyEditor.set(false);
+    this.transposeSemitones.set(0);
+    this.capoFret.set(0);
+    this.importError.set('');
+    this.syncQuickTextFromSong();
+
+    const song = this.activeSong();
+    if (song) {
+      this.initialSongBpm.set(song.audioOriginalBpm || song.bpm);
+    }
+
+    if (song?.audioTrackId) {
+      if (!song.audioOriginalBpm) {
+        song.audioOriginalBpm = song.bpm;
+        this.storage.saveSongs(this.songs());
+      }
+      this.accompanimentEnabled = false;
+      this.metronomeEnabled = false;
+      this.audioPlaybackRate.set(this.computeAudioRate(song));
+      void this.loadAudioForSong(song);
+    } else {
+      this.unloadAudioElement();
+      this.audioPlaybackRate.set(1);
+      this.accompanimentEnabled = true;
+      this.metronomeEnabled = true;
+    }
+
+    this.emitMeasureState(0, false);
+  }
+
+  private computeAudioRate(song: Song): number {
+    const nativeBpm = Math.max(40, song.audioOriginalBpm || song.bpm || 120);
+    const targetBpm = Math.max(40, song.bpm || Math.round(nativeBpm));
+    if (targetBpm === Math.round(nativeBpm)) return 1;
+    const rawRate = targetBpm / nativeBpm;
+    return Math.round(Math.max(0.4, Math.min(2.0, rawRate)) * 100) / 100;
+  }
+
+  private applyAudioPlaybackRate(): void {
+    const song = this.activeSong();
+    if (!song) return;
+    const rate = this.computeAudioRate(song);
+    this.audioPlaybackRate.set(rate);
+    if (this.audioEl) {
+      this.audioEl.preservesPitch = true;
+      this.audioEl.playbackRate = rate;
+    }
+  }
+
+  private async loadAudioForSong(song: Song): Promise<void> {
+    this.unloadAudioElement();
+    if (!song.audioTrackId) return;
+
+    try {
+      const stored = await this.audioStorage.getAudio(song.audioTrackId);
+      if (this.selectedSongId() !== song.id) return;
+      if (!stored) {
+        this.importError.set(this.i18n.t('player.errAudioMissing'));
+        return;
+      }
+
+      const url = URL.createObjectURL(stored.blob);
+      const audio = new Audio(url);
+      audio.preload = 'auto';
+      audio.volume = 1;
+      audio.preservesPitch = true;
+      audio.playbackRate = this.computeAudioRate(song);
+
+      // Pitch-shifter Web Audio temps réel (bypass exact à 0 demi-ton)
+      const shifter = new AudioPitchShifter(audio, this.audioVolume);
+      shifter.setSemitones(this.transposeSemitones());
+      this.pitchShifter = shifter;
+
+      audio.addEventListener('loadedmetadata', () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          this.audioDuration.set(audio.duration);
+        }
+      });
+
+      audio.addEventListener('ended', () => {
+        if (!this.isPlaying()) return;
+        const loopSecIdx = this.loopedSectionIdx();
+        if (loopSecIdx !== null) {
+          const sec = this.songSections()[loopSecIdx];
+          if (sec) {
+            const startSec = this.getMeasureStartSeconds(sec.startIdx);
+            this.lastLoopSeekMs = performance.now();
+            audio.currentTime = startSec;
+            this.audioCurrentTime.set(startSec);
+            this.currentMeasureIdx.set(sec.startIdx);
+            this.currentBeat.set(0);
+            this.lastSyncedMeasure = -1;
+            this.lastSyncedBeat = -1;
+            void audio.play();
+            return;
+          }
+        }
+        if (this.loopEnabled) {
+          this.lastLoopSeekMs = performance.now();
+          audio.currentTime = 0;
+          this.audioCurrentTime.set(0);
+          this.currentMeasureIdx.set(0);
+          this.currentBeat.set(0);
+          this.lastSyncedMeasure = -1;
+          this.lastSyncedBeat = -1;
+          void audio.play();
+        } else {
+          this.stop();
+        }
+      });
+
+      this.currentAudioUrl = url;
+      this.audioEl = audio;
+      this.audioCurrentTime.set(0);
+      this.audioDuration.set(song.audioDuration || 0);
+      this.hasAudioLoaded.set(true);
+    } catch {
+      this.importError.set(this.i18n.t('player.errAudioLoad'));
+    }
+  }
+
+  private stopAudioSyncTimers(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.audioSyncIntervalId !== null) {
+      clearInterval(this.audioSyncIntervalId);
+      this.audioSyncIntervalId = null;
+    }
+  }
+
+  private unloadAudioElement(): void {
+    this.stopAudioSyncTimers();
+    if (this.pitchShifter) {
+      this.pitchShifter.dispose();
+      this.pitchShifter = null;
+    }
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.src = '';
+      this.audioEl = null;
+    }
+    if (this.currentAudioUrl) {
+      URL.revokeObjectURL(this.currentAudioUrl);
+      this.currentAudioUrl = null;
+    }
+    this.hasAudioLoaded.set(false);
+    this.audioCurrentTime.set(0);
+    this.audioDuration.set(0);
+    this.lastSyncedMeasure = -1;
+    this.lastSyncedBeat = -1;
+  }
+
+  // --- Éditeur simple de structure ---
+  splitSectionAtCurrent(): void {
+    const song = this.activeSong();
+    const idx = this.currentMeasureIdx();
+    const measure = song?.measures[idx];
+    if (!measure) return;
+    if (measure.section === undefined) {
+      measure.section = idx === 0 ? 'Intro' : this.i18n.t('player.newSectionDefault');
+      this.saveChanges();
+    }
+  }
+
+  renameSection(startIdx: number, newName: string): void {
+    const song = this.activeSong();
+    const m = song?.measures[startIdx];
+    if (!m) return;
+    m.section = newName;
+    this.saveChanges();
+  }
+
+  finalizeSectionName(startIdx: number): void {
+    const song = this.activeSong();
+    const m = song?.measures[startIdx];
+    if (!m) return;
+    if (!m.section?.trim()) {
+      m.section = startIdx === 0 ? this.i18n.t('player.gridDefault') : 'Section';
+      this.saveChanges();
+    }
+  }
+
+  shiftSectionStart(sectionIndex: number, delta: -1 | 1): void {
+    const sections = this.songSections();
+    const sec = sections[sectionIndex];
+    const prev = sections[sectionIndex - 1];
+    const song = this.activeSong();
+    if (!sec || !prev || !song) return;
+
+    const newStart = sec.startIdx + delta;
+    if (newStart <= prev.startIdx || newStart > sec.endIdx) return;
+
+    const name = song.measures[sec.startIdx].section || sec.title;
+    delete song.measures[sec.startIdx].section;
+    song.measures[newStart].section = name;
+    this.saveChanges();
+  }
+
+  mergeSectionWithPrevious(sectionIndex: number): void {
+    if (sectionIndex <= 0) return;
+    const sec = this.songSections()[sectionIndex];
+    const song = this.activeSong();
+    if (!sec || !song) return;
+    delete song.measures[sec.startIdx].section;
+    const looped = this.loopedSectionIdx();
+    if (looped !== null) {
+      if (looped === sectionIndex) this.loopedSectionIdx.set(null);
+      else if (looped > sectionIndex) this.loopedSectionIdx.set(looped - 1);
+    }
+    this.saveChanges();
+  }
+
+  jumpToSection(sectionIndex: number): void {
+    const sec = this.songSections()[sectionIndex];
+    if (!sec) return;
+    if (this.collapsedSections().has(sectionIndex)) {
+      this.toggleSectionCollapse(sectionIndex);
+    }
+    this.jumpToMeasure(sec.startIdx);
+    this.scrollMeasureIntoView(sec.startIdx);
+  }
+
+  toggleSectionCollapse(sectionIndex: number): void {
+    this.collapsedSections.update(prev => {
+      const next = new Set(prev);
+      if (next.has(sectionIndex)) next.delete(sectionIndex);
+      else next.add(sectionIndex);
+      return next;
+    });
+  }
+
+  toggleLoopSection(sectionIndex: number): void {
+    if (this.loopedSectionIdx() === sectionIndex) {
+      this.loopedSectionIdx.set(null);
+    } else {
+      this.loopedSectionIdx.set(sectionIndex);
+      const sec = this.songSections()[sectionIndex];
+      if (sec) {
+        const cur = this.currentMeasureIdx();
+        if (cur < sec.startIdx || cur > sec.endIdx) {
+          this.jumpToMeasure(sec.startIdx);
+        }
+      }
+    }
+  }
+
+  jumpToMeasure(index: number): void {
+    this.currentMeasureIdx.set(index);
+    this.currentBeat.set(0);
+
+    if (this.audioEl && this.hasAudioLoaded()) {
+      const targetSec = this.getMeasureStartSeconds(index);
+      const maxTime = this.audioEl.duration || this.audioDuration() || targetSec;
+      this.audioEl.currentTime = Math.max(0, Math.min(maxTime, targetSec));
+      this.audioCurrentTime.set(this.audioEl.currentTime);
+      this.lastSyncedMeasure = index;
+      this.lastSyncedBeat = 0;
+    }
+
+    this.emitMeasureState(index, this.accompanimentEnabled && !this.hasAudioLoaded());
+  }
+
+  togglePlay(): void {
+    if (this.isPlaying()) {
+      this.pause();
+    } else {
+      this.play();
+    }
+  }
+
+  play(): void {
+    const song = this.activeSong();
+    if (!song || song.measures.length === 0) return;
+
+    // Si une section est bouclée et qu'on est hors de la section, démarre au début de celle-ci
+    const loopSecIdx = this.loopedSectionIdx();
+    if (loopSecIdx !== null) {
+      const sec = this.songSections()[loopSecIdx];
+      if (sec) {
+        const cur = this.currentMeasureIdx();
+        if (cur < sec.startIdx || cur > sec.endIdx) {
+          this.jumpToMeasure(sec.startIdx);
+        }
+      }
+    }
+
+    if (this.audioEl && this.hasAudioLoaded()) {
+      this.isPlaying.set(true);
+      this.pitchShifter?.resume();
+      this.pitchShifter?.setVolume(this.audioVolume);
+      this.pitchShifter?.setSemitones(this.transposeSemitones());
+      this.applyAudioPlaybackRate();
+      this.lastSyncedMeasure = -1;
+      this.lastSyncedBeat = -1;
+      void this.audioEl.play().catch(() => {
+        this.isPlaying.set(false);
+        this.importError.set(this.i18n.t('player.errPlaybackBlocked'));
+      });
+      this.startAudioSyncLoop();
+      return;
+    }
+
+    this.isPlaying.set(true);
+    this.currentBeat.set(0);
+    this.lastBeatTimeMs = performance.now();
+    this.triggerBeat();
+    this.scheduleNextBeat();
+  }
+
+  private scheduleNextBeat(customDelayMs?: number): void {
+    if (this.beatTimeoutId) {
+      clearTimeout(this.beatTimeoutId);
+      this.beatTimeoutId = null;
+    }
+    if (!this.isPlaying() || this.hasAudioLoaded()) return;
+
+    const song = this.activeSong();
+    const beatMs = (60 / Math.max(40, Math.min(240, song?.bpm || 120))) * 1000;
+    const delay = customDelayMs !== undefined ? Math.max(15, customDelayMs) : beatMs;
+
+    this.beatTimeoutId = setTimeout(() => {
+      if (!this.isPlaying()) return;
+      this.lastBeatTimeMs = performance.now();
+      this.advanceBeat();
+      if (this.isPlaying()) {
+        this.scheduleNextBeat();
+      }
+    }, delay);
+  }
+
+  pause(): void {
+    this.isPlaying.set(false);
+    if (this.beatTimeoutId) {
+      clearTimeout(this.beatTimeoutId);
+      this.beatTimeoutId = null;
+    }
+    this.stopAudioSyncTimers();
+    if (this.audioEl) {
+      this.audioEl.pause();
+    }
+  }
+
+  stop(): void {
+    this.pause();
+    const loopSecIdx = this.loopedSectionIdx();
+    const startIdx = loopSecIdx !== null ? (this.songSections()[loopSecIdx]?.startIdx ?? 0) : 0;
+    this.currentMeasureIdx.set(startIdx);
+    this.currentBeat.set(0);
+    this.lastSyncedMeasure = -1;
+    this.lastSyncedBeat = -1;
+    if (this.audioEl) {
+      const targetSec = startIdx > 0 ? this.getMeasureStartSeconds(startIdx) : 0;
+      this.audioEl.currentTime = targetSec;
+      this.audioCurrentTime.set(targetSec);
+    }
+  }
+
+  private pollAudioSync(): void {
+    if (!this.isPlaying() || !this.audioEl) return;
+    // Ne jamais interrompre un seek MP3 en cours
+    if (this.audioEl.seeking) return;
+
+    const nowMs = performance.now();
+    let t = this.audioEl.currentTime;
+
+    const loopSecIdx = this.loopedSectionIdx();
+    if (loopSecIdx !== null) {
+      const sec = this.songSections()[loopSecIdx];
+      if (sec) {
+        const startSec = this.getMeasureStartSeconds(sec.startIdx);
+        const rawEndSec = this.getMeasureStartSeconds(sec.endIdx + 1);
+        const dur = Number.isFinite(this.audioEl.duration) && this.audioEl.duration > 0
+          ? this.audioEl.duration
+          : (this.audioDuration() || rawEndSec);
+        const effectiveEnd = Math.min(rawEndSec, Math.max(startSec + 0.25, dur - 0.06));
+
+        // Cooldown de 220ms après un rebouclage pour laisser le décodeur MP3 repartir proprement
+        if (t >= effectiveEnd && nowMs - this.lastLoopSeekMs > 220) {
+          this.lastLoopSeekMs = nowMs;
+          this.audioEl.currentTime = startSec;
+          if (this.audioEl.paused) {
+            void this.audioEl.play();
+          }
+          t = startSec;
+          this.lastSyncedMeasure = -1;
+          this.lastSyncedBeat = -1;
+        }
+      }
+    }
+
+    this.audioCurrentTime.set(t);
+    this.syncMeasureFromTime(t, true);
+  }
+
+  private startAudioSyncLoop(): void {
+    this.stopAudioSyncTimers();
+    const tick = () => {
+      if (!this.isPlaying() || !this.audioEl) return;
+      this.pollAudioSync();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+    // Double sécurité (40ms) pour continuer à boucler même si la fenêtre perd le focus
+    this.audioSyncIntervalId = setInterval(() => this.pollAudioSync(), 40);
+  }
+
+  private getAudioTimelineBpm(song: Song): number {
+    return Math.max(40, Math.min(240, song.audioOriginalBpm || song.bpm || 120));
+  }
+
+  private syncMeasureFromTime(timeSec: number, triggerAudioCues: boolean): void {
+    const song = this.activeSong();
+    if (!song || song.measures.length === 0) return;
+
+    const nativeBpm = this.getAudioTimelineBpm(song);
+    const beatSec = 60 / nativeBpm;
+    const offset = song.audioOffsetSec ?? 0;
+    const elapsedBeats = Math.max(0, (timeSec - offset) / beatSec);
+
+    let accBeats = 0;
+    let measureIdx = song.measures.length - 1;
+    let beatInMeasure = 0;
+
+    for (let i = 0; i < song.measures.length; i++) {
+      const mBeats = song.measures[i].beats || song.timeSignature || 4;
+      if (elapsedBeats < accBeats + mBeats) {
+        measureIdx = i;
+        beatInMeasure = Math.floor(elapsedBeats - accBeats);
+        break;
+      }
+      accBeats += mBeats;
+    }
+
+    const measureChanged = measureIdx !== this.lastSyncedMeasure;
+    const beatChanged = beatInMeasure !== this.lastSyncedBeat || measureChanged;
+
+    if (measureChanged) {
+      this.currentMeasureIdx.set(measureIdx);
+      this.lastSyncedMeasure = measureIdx;
+      this.emitMeasureState(measureIdx, triggerAudioCues && this.accompanimentEnabled);
+      this.scrollMeasureIntoView(measureIdx);
+    }
+
+    if (beatChanged) {
+      this.currentBeat.set(beatInMeasure);
+      this.lastSyncedBeat = beatInMeasure;
+      if (triggerAudioCues && this.metronomeEnabled && timeSec >= offset) {
+        this.audio.playMetronomeClick(beatInMeasure === 0);
+      }
+    }
+  }
+
+  private getMeasureStartSeconds(index: number): number {
+    const song = this.activeSong();
+    if (!song) return 0;
+    const nativeBpm = this.getAudioTimelineBpm(song);
+    const beatSec = 60 / nativeBpm;
+    let beatsBefore = 0;
+    for (let i = 0; i < index && i < song.measures.length; i++) {
+      beatsBefore += song.measures[i].beats || song.timeSignature || 4;
+    }
+    return (song.audioOffsetSec ?? 0) + beatsBefore * beatSec;
+  }
+
+  private scrollMeasureIntoView(index: number): void {
+    const container = this.sectionsContainer()?.nativeElement;
+    if (!container) return;
+    const card = container.querySelector(`[data-measure-idx="${index}"]`) as HTMLElement | null;
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  onAudioSeek(newTime: number): void {
+    if (!this.audioEl) return;
+    this.audioEl.currentTime = newTime;
+    this.audioCurrentTime.set(newTime);
+    this.lastSyncedMeasure = -1;
+    this.lastSyncedBeat = -1;
+    this.syncMeasureFromTime(newTime, false);
+  }
+
+  onVolumeChange(): void {
+    if (this.pitchShifter) {
+      this.pitchShifter.setVolume(this.audioVolume);
+    } else if (this.audioEl) {
+      this.audioEl.volume = this.audioVolume;
+    }
+  }
+
+  adjustTranspose(delta: number): void {
+    const next = Math.max(-12, Math.min(12, this.transposeSemitones() + delta));
+    this.transposeSemitones.set(next);
+    this.pitchShifter?.setSemitones(next);
+  }
+
+  resetTransposeAndCapo(): void {
+    this.transposeSemitones.set(0);
+    this.capoFret.set(0);
+    this.pitchShifter?.setSemitones(0);
+  }
+
+  setCapo(fret: number): void {
+    this.capoFret.set(Math.max(0, Math.min(9, Number(fret) || 0)));
+  }
+
+  onSongKeyRootChange(newKeyRoot: string): void {
+    const song = this.activeSong();
+    if (!song || !newKeyRoot) return;
+    song.defaultKeyRoot = newKeyRoot;
+    if (song.measures[0] && song.measures[0].keyRoot) {
+      song.measures[0].keyRoot = newKeyRoot;
+    }
+    this.saveChanges();
+  }
+
+  onSongScaleChange(newScaleId: string): void {
+    const song = this.activeSong();
+    if (!song || !newScaleId) return;
+    song.defaultScaleId = newScaleId;
+    if (song.measures[0] && song.measures[0].keyScaleId) {
+      song.measures[0].keyScaleId = newScaleId;
+    }
+    this.saveChanges();
+  }
+
+  bakeTranspositionToChart(): void {
+    const shift = this.transposeSemitones();
+    const song = this.activeSong();
+    if (!song || shift === 0 || song.audioTrackId) return;
+
+    song.defaultKeyRoot = this.theory.transposeRootString(song.defaultKeyRoot, shift);
+    for (const m of song.measures) {
+      m.chord = this.theory.transposeChordSymbol(m.chord, shift);
+      if (m.keyRoot) {
+        m.keyRoot = this.theory.transposeRootString(m.keyRoot, shift);
+      }
+    }
+    this.transposeSemitones.set(0);
+    this.saveChanges();
+  }
+
+  setPlaybackRatePreset(rate: number): void {
+    const song = this.activeSong();
+    if (!song) return;
+    const nativeBpm = this.getAudioTimelineBpm(song);
+    this.onBpmChange(Math.round(nativeBpm * rate));
+  }
+
+  resetToDefaultBpm(): void {
+    this.onBpmChange(this.defaultBpm());
+  }
+
+  formatTime(sec: number): string {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }
+
+  onBpmChange(rawValue?: number): void {
+    const song = this.activeSong();
+    if (!song) return;
+
+    const candidate = rawValue !== undefined ? Number(rawValue) : Number(song.bpm);
+    const clamped = Math.max(40, Math.min(240, Math.round(candidate || 120)));
+    song.bpm = clamped;
+    this.songs.update(list => [...list]);
+    this.storage.saveSongs(this.songs());
+
+    if (this.hasAudioLoaded()) {
+      this.applyAudioPlaybackRate();
+    } else if (this.isPlaying()) {
+      const newBeatMs = (60 / clamped) * 1000;
+      const elapsed = performance.now() - this.lastBeatTimeMs;
+      const remaining = Math.max(15, newBeatMs - elapsed);
+      this.scheduleNextBeat(remaining);
+    }
+  }
+
+  onOffsetChange(): void {
+    const song = this.activeSong();
+    if (!song) return;
+    song.audioOffsetSec = Math.max(0, Math.round((Number(song.audioOffsetSec) || 0) * 100) / 100);
+    this.saveChanges();
+    if (this.audioEl && this.hasAudioLoaded()) {
+      this.lastSyncedMeasure = -1;
+      this.syncMeasureFromTime(this.audioEl.currentTime, false);
+    }
+  }
+
+  async importMp3(event: Event): Promise<void> {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = '';
+    if (!file) return;
+
+    this.stop();
+    this.importError.set('');
+    this.isAnalyzing.set(true);
+    this.analysisStatus.set(`${this.i18n.t('player.loadingFile')} « ${file.name} »…`);
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const analysis = await this.audioAnalysis.analyzeAudio(arrayBuffer, {
+        beatsPerMeasure: 4,
+        uiLang: this.i18n.lang(),
+        onProgress: msg => this.analysisStatus.set(msg)
+      });
+
+      const id = `mp3-${Date.now()}`;
+      const trackId = `track-${id}`;
+      await this.audioStorage.saveAudio(trackId, file, file.name);
+
+      const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'MP3';
+      const newSong: Song = {
+        id,
+        title: cleanTitle,
+        artist: this.i18n.t('player.importedMp3Artist'),
+        category: this.i18n.t('player.importedMp3Cat'),
+        bpm: analysis.bpm,
+        audioOriginalBpm: analysis.exactBpm,
+        timeSignature: 4,
+        defaultKeyRoot: analysis.keyRoot,
+        defaultScaleId: analysis.scaleId,
+        measures: analysis.measures,
+        audioTrackId: trackId,
+        audioFileName: file.name,
+        audioDuration: analysis.duration,
+        audioOffsetSec: analysis.offsetSec
+      };
+
+      this.songs.update(list => [newSong, ...list]);
+      this.storage.saveSongs(this.songs());
+      this.selectSong(id);
+    } catch (err) {
+      console.error('MP3 import error:', err);
+      this.importError.set(this.i18n.t('player.errMp3Invalid'));
+    } finally {
+      this.isAnalyzing.set(false);
+      this.analysisStatus.set('');
+    }
+  }
+
+  async reanalyzeCurrentAudio(keepCurrentBpmAndOffset = true, keepCurrentKey = false): Promise<void> {
+    const song = this.activeSong();
+    if (!song?.audioTrackId) return;
+
+    this.stop();
+    this.importError.set('');
+    this.isAnalyzing.set(true);
+    this.analysisStatus.set(this.i18n.t('player.readingStorage'));
+
+    try {
+      const stored = await this.audioStorage.getAudio(song.audioTrackId);
+      if (!stored) {
+        this.importError.set(this.i18n.t('player.errAudioMissing'));
+        return;
+      }
+
+      const arrayBuffer = await stored.blob.arrayBuffer();
+      const analysis = await this.audioAnalysis.analyzeAudio(arrayBuffer, {
+        fixedBpm: keepCurrentBpmAndOffset ? (song.audioOriginalBpm || song.bpm) : undefined,
+        fixedOffsetSec: keepCurrentBpmAndOffset ? (song.audioOffsetSec ?? 0) : undefined,
+        fixedKeyRoot: keepCurrentKey ? song.defaultKeyRoot : undefined,
+        fixedScaleId: keepCurrentKey ? song.defaultScaleId : undefined,
+        beatsPerMeasure: song.timeSignature || 4,
+        uiLang: this.i18n.lang(),
+        onProgress: msg => this.analysisStatus.set(msg)
+      });
+
+      song.bpm = analysis.bpm;
+      song.audioOriginalBpm = analysis.exactBpm;
+      song.audioOffsetSec = analysis.offsetSec;
+      song.audioDuration = analysis.duration;
+      song.defaultKeyRoot = analysis.keyRoot;
+      song.defaultScaleId = analysis.scaleId;
+      song.measures = analysis.measures;
+
+      this.initialSongBpm.set(analysis.bpm);
+      this.applyAudioPlaybackRate();
+      this.currentMeasureIdx.set(0);
+      this.currentBeat.set(0);
+      this.editingMeasureIdx.set(null);
+      this.collapsedSections.set(new Set());
+      this.loopedSectionIdx.set(null);
+      this.saveChanges();
+    } catch (err) {
+      console.error('MP3 re-analysis error:', err);
+      this.importError.set(this.i18n.t('player.errReanalyze'));
+    } finally {
+      this.isAnalyzing.set(false);
+      this.analysisStatus.set('');
+    }
+  }
+
+  async removeAudioFromCurrentSong(): Promise<void> {
+    const song = this.activeSong();
+    if (!song?.audioTrackId) return;
+    this.stop();
+    const trackId = song.audioTrackId;
+    this.unloadAudioElement();
+    delete song.audioTrackId;
+    delete song.audioFileName;
+    delete song.audioDuration;
+    delete song.audioOffsetSec;
+    delete song.audioOriginalBpm;
+    await this.audioStorage.deleteAudio(trackId).catch(() => {});
+    this.audioPlaybackRate.set(1);
+    this.accompanimentEnabled = true;
+    this.metronomeEnabled = true;
+    this.showMp3Calibration.set(false);
+    this.saveChanges();
+  }
+
+  // --- Gestion de la bibliothèque ---
+  toggleFavorite(id: string): void {
+    this.songs.update(list =>
+      list.map(s => (s.id === id ? { ...s, favorite: !s.favorite } : s))
+    );
+    this.storage.saveSongs(this.songs());
+  }
+
+  moveSong(event: { id: string; direction: -1 | 1 }): void {
+    this.songs.update(list => {
+      const idx = list.findIndex(s => s.id === event.id);
+      const target = idx + event.direction;
+      if (idx < 0 || target < 0 || target >= list.length) return list;
+      const copy = [...list];
+      [copy[idx], copy[target]] = [copy[target], copy[idx]];
+      return copy;
+    });
+    this.storage.saveSongs(this.songs());
+  }
+
+  async duplicateSong(id: string): Promise<void> {
+    const source = this.songs().find(s => s.id === id);
+    if (!source) return;
+    const newId = `song-${Date.now()}`;
+    const clone: Song = structuredClone(source);
+    clone.id = newId;
+    clone.title = `${source.title} ${this.i18n.t('player.copySuffix')}`;
+    clone.favorite = false;
+
+    if (source.audioTrackId) {
+      const stored = await this.audioStorage.getAudio(source.audioTrackId).catch(() => null);
+      if (stored) {
+        const newTrackId = `track-${newId}`;
+        await this.audioStorage.saveAudio(newTrackId, stored.blob, stored.fileName).catch(() => {});
+        clone.audioTrackId = newTrackId;
+      } else {
+        delete clone.audioTrackId;
+      }
+    }
+
+    this.songs.update(list => [clone, ...list]);
+    this.storage.saveSongs(this.songs());
+  }
+
+  updateSongMeta(event: { id: string; title: string; artist: string; category: string }): void {
+    this.songs.update(list =>
+      list.map(s =>
+        s.id === event.id
+          ? { ...s, title: event.title, artist: event.artist, category: event.category || undefined }
+          : s
+      )
+    );
+    this.storage.saveSongs(this.songs());
+  }
+
+  deleteSongById(id: string): void {
+    if (this.songs().length <= 1) return;
+    const target = this.songs().find(s => s.id === id);
+    if (target?.audioTrackId) {
+      void this.audioStorage.deleteAudio(target.audioTrackId).catch(() => {});
+    }
+    const filtered = this.songs().filter(s => s.id !== id);
+    this.songs.set(filtered);
+    this.storage.saveSongs(filtered);
+    if (this.selectedSongId() === id) {
+      this.selectSong(filtered[0].id);
+    }
+  }
+
+  private advanceBeat(): void {
+    const song = this.activeSong();
+    const measureIdx = this.currentMeasureIdx();
+    const measure = song.measures[measureIdx];
+    const beatsInMeasure = measure?.beats || song.timeSignature || 4;
+    const nextBeat = this.currentBeat() + 1;
+
+    if (nextBeat >= beatsInMeasure) {
+      this.currentBeat.set(0);
+
+      const loopSecIdx = this.loopedSectionIdx();
+      if (loopSecIdx !== null) {
+        const sec = this.songSections()[loopSecIdx];
+        if (sec && measureIdx >= sec.endIdx) {
+          this.currentMeasureIdx.set(sec.startIdx);
+          this.scrollMeasureIntoView(sec.startIdx);
+          this.triggerBeat();
+          return;
+        }
+      }
+
+      const nextMeasure = measureIdx + 1;
+      if (nextMeasure >= song.measures.length) {
+        if (this.loopEnabled) {
+          this.currentMeasureIdx.set(0);
+          this.scrollMeasureIntoView(0);
+        } else {
+          this.stop();
+          return;
+        }
+      } else {
+        this.currentMeasureIdx.set(nextMeasure);
+        this.scrollMeasureIntoView(nextMeasure);
+      }
+    } else {
+      this.currentBeat.set(nextBeat);
+    }
+    this.triggerBeat();
+  }
+
+  private triggerBeat(): void {
+    const beat = this.currentBeat();
+    if (this.metronomeEnabled) {
+      this.audio.playMetronomeClick(beat === 0);
+    }
+    if (beat === 0) {
+      this.emitMeasureState(this.currentMeasureIdx(), this.accompanimentEnabled);
+    }
+  }
+
+  private emitMeasureState(index: number, playAudio: boolean): void {
+    const measure = this.activeSong()?.measures[index];
+    if (!measure) return;
+
+    const ctx = this.effectiveContext();
+    const keyRoot = this.theory.parseRootString(ctx.keyRootStr);
+    const parsedChord = this.theory.parseChordSymbol(measure.chord);
+    const chordRoot = parsedChord ? parsedChord.root : keyRoot;
+    const chordId = parsedChord ? parsedChord.chordId : 'maj';
+
+    this.stateSync.emit({
+      keyRoot,
+      scaleId: ctx.scaleId,
+      chordRoot,
+      chordId
+    });
+
+    if (playAudio) {
+      // L'audio synthé joue toujours la hauteur sonore réelle (transposée, sans décalage Capo)
+      const soundingRoot = this.transposeSemitones()
+        ? this.theory.transposeNote(chordRoot, this.transposeSemitones())
+        : chordRoot;
+      const chordDef = this.theory.getChordById(chordId);
+      const baseMidi = 48 + soundingRoot.pitchClass;
+      const midiNotes = chordDef.intervals.map((i, idx) => baseMidi + i + (idx > 0 && i < 3 ? 12 : 0));
+      this.audio.playChordStrum(midiNotes, 0.03, 1.4);
+    }
+  }
+
+  formatMeasureChordParts(rawChord: string): { rootLabel: string; qualityLabel: string; separator: string } {
+    const shift = this.displaySemitoneShift();
+    const effective = shift ? this.theory.transposeChordSymbol(rawChord, shift) : rawChord;
+    const parsed = this.theory.parseChordSymbol(effective);
+    if (!parsed) return { rootLabel: effective, qualityLabel: '', separator: '' };
+    return this.theory.formatChordParts(parsed.root, parsed.chordId, this.lang());
+  }
+
+  getMeasureRoman(index: number): string {
+    const song = this.activeSong();
+    const measure = song?.measures[index];
+    if (!song || !measure) return '';
+
+    let keyRootStr = song.defaultKeyRoot;
+    let scaleId = song.defaultScaleId;
+    for (let i = 0; i <= index && i < song.measures.length; i++) {
+      if (song.measures[i].keyRoot) keyRootStr = song.measures[i].keyRoot!;
+      if (song.measures[i].keyScaleId) scaleId = song.measures[i].keyScaleId!;
+    }
+
+    const parsed = this.theory.parseChordSymbol(measure.chord);
+    if (!parsed) return '';
+    const keyRoot = this.theory.parseRootString(keyRootStr);
+    return this.theory.getRomanDegree(parsed.root, parsed.chordId, keyRoot, scaleId);
+  }
+
+  formatKeyLabel(keyRootStr?: string, scaleId?: string): string {
+    if (!keyRootStr && !scaleId) return '';
+    const song = this.activeSong();
+    const rawRoot = this.theory.parseRootString(keyRootStr || song.defaultKeyRoot);
+    const shift = this.transposeSemitones();
+    const r = shift ? this.theory.transposeNote(rawRoot, shift) : rawRoot;
+    const s = this.theory.getScaleById(scaleId || song.defaultScaleId);
+    return `${this.theory.formatNote(r, this.lang())} ${this.i18n.lang() === 'fr' ? s.nameFr : s.nameEn}`;
+  }
+
+  createNewSong(): void {
+    const id = 'song-' + Date.now();
+    const newSong: Song = {
+      id,
+      title: this.i18n.t('player.newSongTitle'),
+      artist: this.i18n.t('player.newSongArtist'),
+      category: this.i18n.t('player.newSongCat'),
+      bpm: 100,
+      timeSignature: 4,
+      defaultKeyRoot: 'C',
+      defaultScaleId: 'major',
+      measures: [
+        { id: 'm-' + Date.now() + '-1', chord: 'C', beats: 4, keyRoot: 'C', keyScaleId: 'major', section: 'Intro' },
+        { id: 'm-' + Date.now() + '-2', chord: 'Am7', beats: 4 },
+        { id: 'm-' + Date.now() + '-3', chord: 'Fmaj7', beats: 4 },
+        { id: 'm-' + Date.now() + '-4', chord: 'G7', beats: 4 }
+      ]
+    };
+    this.songs.update(list => [newSong, ...list]);
+    this.storage.saveSongs(this.songs());
+    this.selectSong(id);
+    this.showQuickEditor.set(true);
+  }
+
+  addMeasure(afterIndex?: number): void {
+    const song = this.activeSong();
+    const insertPos = afterIndex !== undefined ? afterIndex + 1 : song.measures.length;
+    const refMeasure = song.measures[Math.max(0, insertPos - 1)];
+    song.measures.splice(insertPos, 0, {
+      id: 'm-' + Date.now(),
+      chord: refMeasure ? refMeasure.chord : 'C',
+      beats: song.timeSignature || 4
+    });
+    this.saveChanges();
+  }
+
+  removeMeasure(index: number): void {
+    const song = this.activeSong();
+    if (song.measures.length <= 1) return;
+    const removed = song.measures[index];
+    song.measures.splice(index, 1);
+    if (removed.section && song.measures[index] && !song.measures[index].section) {
+      song.measures[index].section = removed.section;
+    }
+    if (this.editingMeasureIdx() === index) this.editingMeasureIdx.set(null);
+    if (this.currentMeasureIdx() >= song.measures.length) {
+      this.currentMeasureIdx.set(song.measures.length - 1);
+    }
+    this.saveChanges();
+  }
+
+  onMeasureSectionEdit(measure: SongMeasure, value: string): void {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      delete measure.section;
+    } else {
+      measure.section = value;
+    }
+    this.saveChanges();
+  }
+
+  saveChanges(): void {
+    const activeId = this.selectedSongId();
+    // Clone immuable du morceau actif afin que activeSong() et songSections() recalculent toujours
+    this.songs.update(list =>
+      list.map(s =>
+        s.id === activeId
+          ? { ...s, measures: s.measures.map(m => ({ ...m })) }
+          : s
+      )
+    );
+    this.storage.saveSongs(this.songs());
+    this.syncQuickTextFromSong();
+  }
+
+  syncQuickTextFromSong(): void {
+    const song = this.activeSong();
+    if (!song) return;
+
+    const lines: string[] = [];
+    let currentLineTokens: string[] = [];
+
+    for (const m of song.measures) {
+      if (m.section?.trim()) {
+        if (currentLineTokens.length > 0) {
+          lines.push(currentLineTokens.join(' | '));
+          currentLineTokens = [];
+        }
+        lines.push(`# ${m.section.trim()}`);
+      }
+      const mod = m.keyRoot ? `[${m.keyRoot}:${m.keyScaleId || 'major'}] ` : '';
+      currentLineTokens.push(`${mod}${m.chord}`);
+    }
+    if (currentLineTokens.length > 0) {
+      lines.push(currentLineTokens.join(' | '));
+    }
+
+    this.quickText = lines.join('\n');
+  }
+
+  applyQuickText(): void {
+    const rawLines = this.quickText.split(/\r?\n/);
+    const song = this.activeSong();
+    const measures: SongMeasure[] = [];
+    let pendingSection: string | undefined;
+
+    for (const rawLine of rawLines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+
+      if (line.startsWith('#')) {
+        pendingSection = line.replace(/^#+\s*/, '').trim() || undefined;
+        continue;
+      }
+
+      const tokens = line.split('|').map(t => t.trim()).filter(Boolean);
+      for (const tok of tokens) {
+        const modMatch = tok.match(/^\[([A-Ga-g#♯b♭]+|(?:Do|Ré|Re|Mi|Fa|Sol|La|Si)[#♯b♭]?):([a-z_]+)\]\s*(.+)$/i);
+        const idx = measures.length;
+        if (modMatch) {
+          measures.push({
+            id: `qm-${Date.now()}-${idx}`,
+            keyRoot: modMatch[1],
+            keyScaleId: modMatch[2],
+            chord: modMatch[3].trim(),
+            beats: song.timeSignature || 4,
+            ...(pendingSection ? { section: pendingSection } : {})
+          });
+        } else {
+          measures.push({
+            id: `qm-${Date.now()}-${idx}`,
+            chord: tok,
+            beats: song.timeSignature || 4,
+            ...(pendingSection ? { section: pendingSection } : {})
+          });
+        }
+        pendingSection = undefined;
+      }
+    }
+
+    if (measures.length === 0) return;
+
+    song.measures = measures;
+    this.currentMeasureIdx.set(0);
+    this.loopedSectionIdx.set(null);
+    this.saveChanges();
+  }
+
+  exportJson(): void {
+    const blob = new Blob([JSON.stringify(this.songs(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'guitare-neon-morceaux.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  importJson(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as Song[];
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          throw new Error('Format JSON invalide');
+        }
+        this.songs.set(parsed);
+        this.storage.saveSongs(parsed);
+        this.selectSong(parsed[0].id);
+        this.importError.set('');
+      } catch {
+        this.importError.set(this.i18n.t('player.errJson'));
+      }
+    };
+    reader.readAsText(file);
+    inputEl.value = '';
+  }
+}

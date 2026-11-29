@@ -1,0 +1,121 @@
+<div class="library-backdrop" (click)="closed.emit()">
+  <div class="library-modal" (click)="$event.stopPropagation()">
+    <header class="lib-header">
+      <div>
+        <h2>{{ i18n.t('lib.title') }}</h2>
+        <span class="lib-count">{{ songs().length }} {{ songs().length > 1 ? i18n.t('lib.songPlural') : i18n.t('lib.songSingular') }}</span>
+      </div>
+      <div class="lib-header-actions">
+        <label class="btn-mp3" [class.disabled]="isAnalyzing()">
+          {{ i18n.t('player.importMp3') }}
+          <input type="file" accept=".mp3,audio/mpeg,audio/*" (change)="importMp3.emit($event); closed.emit()" [disabled]="isAnalyzing()" hidden>
+        </label>
+        <button type="button" (click)="createSong.emit(); closed.emit()">{{ i18n.t('lib.new') }}</button>
+        <button type="button" class="btn-close" (click)="closed.emit()" [title]="i18n.t('lib.close')">✕</button>
+      </div>
+    </header>
+
+    <div class="lib-toolbar">
+      <input
+        type="search"
+        class="search-input"
+        [placeholder]="i18n.t('lib.searchPlaceholder')"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)">
+
+      <div class="filter-pills">
+        <button type="button" [class.active]="activeFilter() === 'all'" (click)="activeFilter.set('all')">{{ i18n.t('lib.all') }}</button>
+        <button type="button" [class.active]="activeFilter() === 'favorites'" (click)="activeFilter.set('favorites')">{{ i18n.t('lib.favorites') }}</button>
+        <button type="button" [class.active]="activeFilter() === 'mp3'" (click)="activeFilter.set('mp3')">{{ i18n.t('lib.mp3') }}</button>
+        @for (cat of categories(); track cat) {
+          <button type="button" [class.active]="activeFilter() === cat" (click)="activeFilter.set(cat)">{{ cat }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="lib-list">
+      @for (song of filteredSongs(); track song.id; let i = $index) {
+        <div
+          class="song-row"
+          [class.selected]="song.id === selectedSongId()"
+          (click)="selectSong.emit(song.id); closed.emit()">
+
+          <button
+            type="button"
+            class="btn-star"
+            [class.fav]="song.favorite"
+            (click)="$event.stopPropagation(); toggleFavorite.emit(song.id)"
+            [title]="i18n.t('lib.favoriteTip')">
+            {{ song.favorite ? '★' : '☆' }}
+          </button>
+
+          <div class="song-info">
+            <div class="song-title-line">
+              <strong class="song-title">{{ song.title }}</strong>
+              @if (song.audioTrackId) {
+                <span class="tag tag-mp3">{{ i18n.t('lib.mp3') }}</span>
+              }
+              @if (song.category) {
+                <span class="tag tag-cat">{{ song.category }}</span>
+              }
+            </div>
+            <div class="song-meta">
+              <span>{{ song.artist }}</span>
+              <span>·</span>
+              <span>{{ song.bpm }} BPM</span>
+              <span>·</span>
+              <span>{{ song.measures.length }} {{ i18n.t('lib.measuresShort') }}</span>
+            </div>
+          </div>
+
+          <div class="song-actions" (click)="$event.stopPropagation()">
+            @if (activeFilter() === 'all' && !searchQuery().trim()) {
+              <button type="button" class="icon-btn" (click)="moveSong.emit({ id: song.id, direction: -1 })" [disabled]="i === 0" [title]="i18n.t('lib.moveUp')">↑</button>
+              <button type="button" class="icon-btn" (click)="moveSong.emit({ id: song.id, direction: 1 })" [disabled]="i === filteredSongs().length - 1" [title]="i18n.t('lib.moveDown')">↓</button>
+            }
+            <button type="button" class="icon-btn" (click)="startEdit(song)" [title]="i18n.t('lib.editTip')">✎</button>
+            <button type="button" class="icon-btn" (click)="duplicateSong.emit(song.id)" [title]="i18n.t('lib.duplicateTip')">⧉</button>
+            <button
+              type="button"
+              class="icon-btn danger"
+              [class.confirming]="confirmDeleteId() === song.id"
+              [disabled]="songs().length <= 1"
+              (click)="requestDelete(song.id)"
+              [title]="confirmDeleteId() === song.id ? i18n.t('lib.confirmDeleteTip') : i18n.t('lib.deleteTip')">
+              {{ confirmDeleteId() === song.id ? i18n.t('lib.confirmDelete') : '🗑' }}
+            </button>
+          </div>
+        </div>
+
+        @if (editingId() === song.id) {
+          <div class="inline-edit-row" (click)="$event.stopPropagation()">
+            <input [(ngModel)]="editTitle" [placeholder]="i18n.t('lib.titlePlaceholder')">
+            <input [(ngModel)]="editArtist" [placeholder]="i18n.t('lib.artistPlaceholder')">
+            <input [(ngModel)]="editCategory" list="lib-cat-presets" [placeholder]="i18n.t('lib.catPlaceholder')">
+            <button type="button" class="btn-save" (click)="saveEdit(song.id)">{{ i18n.t('lib.save') }}</button>
+            <button type="button" (click)="editingId.set(null)">{{ i18n.t('lib.cancel') }}</button>
+          </div>
+        }
+      } @empty {
+        <p class="empty-lib">{{ i18n.t('lib.empty') }}</p>
+      }
+    </div>
+
+    <datalist id="lib-cat-presets">
+      @for (c of categorySuggestions; track c) {
+        <option [value]="c"></option>
+      }
+    </datalist>
+
+    <footer class="lib-footer">
+      <span class="footer-hint">{{ i18n.t('lib.footerHint') }}</span>
+      <div class="footer-io">
+        <button type="button" (click)="exportJson.emit()">{{ i18n.t('lib.exportJson') }}</button>
+        <label class="file-link">
+          {{ i18n.t('lib.importJson') }}
+          <input type="file" accept=".json" (change)="importJson.emit($event)" hidden>
+        </label>
+      </div>
+    </footer>
+  </div>
+</div>

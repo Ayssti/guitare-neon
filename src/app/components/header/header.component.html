@@ -1,0 +1,56 @@
+<header class="top-bar">
+  <div class="brand">
+    <div class="logo-dot"></div>
+    <div>
+      <h1>GuitareNeon</h1>
+    </div>
+    @if (isElectron) {
+      <span class="badge-desktop">{{ i18n.t('header.desktop') }}</span>
+    }
+  </div>
+
+  <nav class="nav-tabs">
+    <button
+      type="button"
+      [class.active]="activeTab() === 'explorer'"
+      (click)="tabChange.emit('explorer')">
+      {{ i18n.t('nav.explorer') }}
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'songs'"
+      (click)="tabChange.emit('songs')">
+      {{ i18n.t('nav.songs') }}
+    </button>
+  </nav>
+
+  <div class="controls-right">
+    <div class="toggle-group" [title]="i18n.t('header.instrumentTitle')">
+      <button type="button" [class.active]="instrumentMode() === 'guitar'" (click)="instrumentModeChange.emit('guitar')">{{ i18n.t('header.guitar') }}</button>
+      <button type="button" [class.active]="instrumentMode() === 'piano'" (click)="instrumentModeChange.emit('piano')">{{ i18n.t('header.piano') }}</button>
+    </div>
+
+    <div class="toggle-group" [title]="i18n.t('header.noteLangTitle')">
+      <button type="button" [class.active]="lang() === 'FR'" (click)="langChange.emit('FR')">Do Ré Mi</button>
+      <button type="button" [class.active]="lang() === 'EN'" (click)="langChange.emit('EN')">C D E</button>
+    </div>
+
+    <div class="toggle-group" [title]="i18n.t('header.displayModeTitle')">
+      <button type="button" [class.active]="displayMode() === 'NOTES'" (click)="displayModeChange.emit('NOTES')">{{ i18n.t('header.notes') }}</button>
+      <button type="button" [class.active]="displayMode() === 'INTERVALS'" (click)="displayModeChange.emit('INTERVALS')">{{ i18n.t('header.intervals') }}</button>
+    </div>
+
+    @if (instrumentMode() === 'guitar') {
+      <select class="tuning-select" [value]="selectedTuningId()" (change)="onTuningSelect($event)" [attr.aria-label]="i18n.t('header.tuningAria')">
+        @for (t of tunings(); track t.id) {
+          <option [value]="t.id" [selected]="t.id === selectedTuningId()">{{ t.name }}</option>
+        }
+      </select>
+    }
+
+    <div class="toggle-group" [title]="i18n.t('header.uiLangTitle')">
+      <button type="button" [class.active]="i18n.lang() === 'fr'" (click)="i18n.setLang('fr')">FR</button>
+      <button type="button" [class.active]="i18n.lang() === 'en'" (click)="i18n.setLang('en')">EN</button>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,114 @@
+<section class="theory-grid">
+  <!-- Bloc Gamme & Tonalité -->
+  <div class="panel panel-scale">
+    <div class="panel-header">
+      <h2><span class="panel-dot dot-cyan"></span>{{ i18n.t('theory.keyScale') }}</h2>
+      <button type="button" class="btn-accent" (click)="playScale.emit()">{{ i18n.t('theory.listenScale') }}</button>
+    </div>
+
+    <div class="selectors-row">
+      <div class="field">
+        <label>{{ i18n.t('theory.tonic') }}</label>
+        <select [value]="getRootIndex(keyRoot())" (change)="onKeyRootSelect($event)">
+          @for (r of theory.roots; track $index) {
+            <option [value]="$index" [selected]="$index === getRootIndex(keyRoot())">{{ theory.formatNote(r, lang()) }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field grow">
+        <label>{{ i18n.t('theory.scaleMode') }}</label>
+        <select [value]="scaleId()" (change)="onScaleSelect($event)">
+          @for (s of theory.scales; track s.id) {
+            <option [value]="s.id" [selected]="s.id === scaleId()">{{ i18n.lang() === 'fr' ? s.nameFr : s.nameEn }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="notes-strip">
+      @for (note of scaleNotes(); track $index) {
+        <div class="note-pill" [class.is-root]="$index === 0">
+          <span class="pill-note">{{ theory.formatNote(note, lang()) }}</span>
+          <span class="pill-int">{{ theory.formatInterval(currentScale().intervalLabels[$index]) }}</span>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Bloc Accord Actif -->
+  <div class="panel panel-chord">
+    <div class="panel-header">
+      <h2>
+        <span class="panel-dot dot-yellow"></span>
+        {{ i18n.t('theory.activeChord') }}
+        <span class="highlight-chord">{{ theory.formatChordName(activeChordRoot(), activeChordId(), lang()) }}</span>
+        <span class="roman-pill active-roman">{{ activeChordRoman() }}</span>
+      </h2>
+      <button type="button" class="btn-accent btn-warm" (click)="playChord.emit()">{{ i18n.t('theory.arpeggiate') }}</button>
+    </div>
+
+    <div class="selectors-row">
+      <div class="field">
+        <label>{{ i18n.t('theory.root') }}</label>
+        <select [value]="getRootIndex(activeChordRoot())" (change)="onChordRootSelect($event)">
+          @for (r of theory.roots; track $index) {
+            <option [value]="$index" [selected]="$index === getRootIndex(activeChordRoot())">{{ theory.formatNote(r, lang()) }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field grow">
+        <label>{{ i18n.t('theory.chordType') }}</label>
+        <select [value]="activeChordId()" (change)="onChordQualitySelect($event)">
+          @for (c of theory.chords; track c.id) {
+            <option [value]="c.id" [selected]="c.id === activeChordId()">{{ i18n.lang() === 'fr' ? c.nameFr : c.nameEn }} ({{ c.symbol || 'Maj' }})</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="notes-strip">
+      @for (note of activeChordNotes(); track $index) {
+        <div class="note-pill chord-pill" [attr.data-role]="theory.getHarmonicRole(currentChord().intervalLabels[$index])">
+          <span class="pill-note">{{ theory.formatNote(note, lang()) }}</span>
+          <span class="pill-int">{{ theory.formatInterval(currentChord().intervalLabels[$index]) }}</span>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Bandeau Accords Diatoniques -->
+@if (diatonicChords().length > 0) {
+  <section class="panel diatonic-panel panel-diatonic">
+    <div class="panel-header">
+      <h2><span class="panel-dot dot-violet"></span>{{ i18n.t('theory.diatonicOf') }} {{ theory.formatNote(keyRoot(), lang()) }} {{ i18n.lang() === 'fr' ? currentScale().nameFr : currentScale().nameEn }}</h2>
+      <div class="toggle-mini">
+        <button type="button" [class.active]="!useSeventhChords()" (click)="seventhToggleChange.emit(false)">{{ i18n.t('theory.triads3') }}</button>
+        <button type="button" [class.active]="useSeventhChords()" (click)="seventhToggleChange.emit(true)">{{ i18n.t('theory.tetrads7') }}</button>
+      </div>
+    </div>
+
+    <div class="diatonic-row">
+      @for (dc of diatonicChords(); track dc.degree) {
+        <button
+          type="button"
+          class="diatonic-card"
+          [class.selected]="dc.root.pitchClass === activeChordRoot().pitchClass && dc.chordId === activeChordId()"
+          (click)="chordSelect.emit({ root: dc.root, chordId: dc.chordId })">
+          @let parts = theory.formatChordParts(dc.root, dc.chordId, lang());
+          <span class="roman">{{ dc.roman }}</span>
+          <strong class="chord-label">
+            <span class="chord-root">{{ parts.rootLabel }}</span>@if (parts.qualityLabel) {<span class="chord-qual">{{ parts.separator }}{{ parts.qualityLabel }}</span>}
+          </strong>
+          <span class="chord-tones">
+            @for (n of dc.notes; track $index) {
+              {{ theory.formatNote(n, lang()) }}@if (!$last) { · }
+            }
+          </span>
+        </button>
+      }
+    </div>
+  </section>
+}

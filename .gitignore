@@ -1,0 +1,26 @@
+# Dépendances
+node_modules/
+
+# Caches & sorties temporaires Angular / TypeScript
+.angular/
+out-tsc/
+*.tsbuildinfo
+
+# Builds Electron volumineux (le dossier dist/ est volontairement conservé)
+release/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Environnement & fichiers système / IDE
+.env
+.env.local
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

@@ -1,0 +1,115 @@
+<section class="circle-panel">
+  <div class="circle-wheel-wrap">
+    <svg viewBox="0 0 300 300" class="circle-svg" role="img" [attr.aria-label]="i18n.t('circle.title')">
+      @for (s of slices; track s.index) {
+        @let isAct = s.index === activeSliceIndex();
+        @let isNeighbor = isNeighborSlice(s.index);
+
+        <!-- Anneau extérieur : Majeur -->
+        <g class="slice-group" (click)="selectMajor(s.majorRoot)">
+          <path
+            [attr.d]="s.outerPath"
+            class="slice-path"
+            [class.active-key]="isAct && !isMinorMode()"
+            [class.relative-key]="isAct && isMinorMode()"
+            [class.neighbor-key]="isNeighbor" />
+          <text
+            [attr.x]="s.outerLabelX"
+            [attr.y]="s.outerLabelY"
+            text-anchor="middle"
+            class="slice-text major"
+            [class.active-text]="isAct && !isMinorMode()">
+            {{ theory.formatNote(s.majorRoot, lang()) }}
+          </text>
+        </g>
+
+        <!-- Anneau intérieur : Mineur relatif -->
+        <g class="slice-group" (click)="selectMinor(s.minorRoot)">
+          <path
+            [attr.d]="s.innerPath"
+            class="slice-path inner"
+            [class.active-key]="isAct && isMinorMode()"
+            [class.relative-key]="isAct && !isMinorMode()"
+            [class.neighbor-key]="isNeighbor" />
+          <text
+            [attr.x]="s.innerLabelX"
+            [attr.y]="s.innerLabelY"
+            text-anchor="middle"
+            class="slice-text minor"
+            [class.active-text]="isAct && isMinorMode()">
+            {{ theory.formatNote(s.minorRoot, lang()) }}m
+          </text>
+        </g>
+      }
+
+      <!-- Centre -->
+      <circle cx="150" cy="150" r="52" fill="#002b36" stroke="#234853" stroke-width="1.5" />
+      <text x="150" y="146" text-anchor="middle" fill="#fdf6e3" font-size="14" font-weight="700">
+        {{ theory.formatNote(keyRoot(), lang()) }}
+      </text>
+      <text x="150" y="164" text-anchor="middle" fill="#93a1a1" font-size="10" font-weight="600">
+        {{ isMinorMode() ? (i18n.lang() === 'fr' ? 'Mineur' : 'Minor') : (i18n.lang() === 'fr' ? 'Majeur' : 'Major') }}
+      </text>
+    </svg>
+  </div>
+
+  <div class="circle-info">
+    <div class="info-head">
+      <h3>{{ i18n.t('circle.title') }}</h3>
+      <span class="subtitle">{{ i18n.t('circle.subtitle') }}</span>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-block">
+        <span class="blk-label">{{ i18n.t('circle.signature') }}</span>
+        <div class="sig-value">
+          @if (harmonyInfo().accidentals.length === 0) {
+            <span class="muted">{{ i18n.t('circle.noAccidentals') }}</span>
+          } @else {
+            <strong>{{ harmonyInfo().accidentals.length }} {{ harmonyInfo().keySignatureCount > 0 ? '♯' : '♭' }}</strong>
+            <span class="muted">({{ harmonyInfo().accidentals.join(', ') }})</span>
+          }
+        </div>
+      </div>
+
+      <div class="info-block">
+        <span class="blk-label">{{ i18n.t('circle.neighbors') }}</span>
+        <div class="chips-row">
+          <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().subdominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
+            IV · {{ theory.formatNote(harmonyInfo().subdominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
+          </button>
+          <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().dominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
+            V · {{ theory.formatNote(harmonyInfo().dominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
+          </button>
+          <button type="button" class="chip violet" (click)="keySelect.emit(harmonyInfo().relative)">
+            {{ i18n.t('circle.relative') }} · {{ theory.formatNote(harmonyInfo().relative.root, lang()) }}{{ harmonyInfo().relative.scaleId === 'natural_minor' ? 'm' : '' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="info-block">
+        <span class="blk-label">{{ i18n.t('circle.secDom') }}</span>
+        <div class="chips-row">
+          @for (sd of harmonyInfo().secondaryDominants; track sd.label) {
+            <button type="button" class="chip yellow" (click)="previewChord(sd.root, sd.chordId)">
+              <span class="chip-deg">{{ sd.label }}</span>
+              <strong>{{ theory.formatChordName(sd.root, sd.chordId, lang()) }}</strong>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="info-block">
+        <span class="blk-label">{{ i18n.t('circle.modal') }}</span>
+        <div class="chips-row">
+          @for (mb of harmonyInfo().modalBorrowings; track mb.label) {
+            <button type="button" class="chip magenta" (click)="previewChord(mb.root, mb.chordId)">
+              <span class="chip-deg">{{ mb.label }}</span>
+              <strong>{{ theory.formatChordName(mb.root, mb.chordId, lang()) }}</strong>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

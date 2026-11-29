@@ -1,0 +1,217 @@
+.improv-panel {
+  background: linear-gradient(180deg, rgba(133, 153, 0, 0.07) 0%, var(--base02) 45%);
+  border: 1px solid rgba(42, 161, 152, 0.35);
+  border-top: 2.5px solid var(--green);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--panel-shadow);
+}
+
+.improv-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.style-pills, .improv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  button {
+    padding: 5px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--base03);
+    border: 1px solid var(--border-color);
+    color: var(--base1);
+
+    &.active {
+      background: rgba(42, 161, 152, 0.22);
+      border-color: var(--cyan);
+      color: var(--base3);
+    }
+
+    &:hover {
+      border-color: var(--cyan);
+      color: var(--base3);
+    }
+  }
+
+  .btn-guide.active {
+    background: rgba(181, 137, 0, 0.25);
+    border-color: var(--yellow);
+    color: var(--yellow);
+  }
+
+  .btn-send {
+    color: var(--cyan);
+    border-color: rgba(42, 161, 152, 0.45);
+  }
+}
+
+.improv-playbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--base03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+}
+
+.play-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+
+  .btn-play {
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: var(--cyan);
+    color: var(--base03);
+    border-color: var(--cyan);
+
+    &.playing {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: var(--base3);
+    }
+  }
+
+  .bpm-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-family: var(--font-mono);
+    color: var(--base2);
+
+    input[type='range'] {
+      width: 90px;
+      accent-color: var(--cyan);
+      padding: 0;
+    }
+  }
+
+  .variant-name {
+    font-size: 0.76rem;
+    color: var(--base01);
+  }
+
+  .mix-toggles {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.76rem;
+    color: var(--base1);
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+
+      input {
+        accent-color: var(--cyan);
+      }
+    }
+  }
+}
+
+.guide-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+
+  .gt-lbl { color: var(--base01); }
+  .gt-val { color: var(--yellow); }
+  .gt-arrow { color: var(--cyan); font-weight: 700; }
+  .gt-next { color: var(--base1); }
+}
+
+.steps-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 7px;
+}
+
+.step-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px;
+  background: var(--base03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+
+  &.active {
+    border-color: var(--yellow);
+    background: rgba(181, 137, 0, 0.18);
+    box-shadow: 0 0 0 1px rgba(181, 137, 0, 0.45);
+
+    .step-roman {
+      background: rgba(181, 137, 0, 0.28);
+      border-color: rgba(181, 137, 0, 0.65);
+      color: #f4d35e;
+    }
+  }
+
+  .step-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .step-num {
+    font-size: 0.66rem;
+    font-family: var(--font-mono);
+    color: var(--base01);
+  }
+
+  .step-roman {
+    font-size: 0.76rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(108, 113, 196, 0.22);
+    border: 1px solid rgba(108, 113, 196, 0.45);
+    color: #c8ccff;
+  }
+
+  .step-chord {
+    font-size: 0.96rem;
+    color: var(--base3);
+
+    .qual {
+      font-weight: 500;
+      font-size: 0.85em;
+      color: var(--base2);
+    }
+  }
+
+  .step-gt {
+    font-size: 0.7rem;
+    color: var(--base01);
+
+    .gt-3 { color: var(--cyan); font-weight: 700; }
+    .gt-7 { color: #b4b8ff; font-weight: 700; }
+  }
+}

@@ -1,0 +1,155 @@
+<div class="app-shell">
+  <app-header
+    [lang]="lang()"
+    [displayMode]="displayMode()"
+    [instrumentMode]="instrumentMode()"
+    [tunings]="theory.tunings"
+    [selectedTuningId]="selectedTuningId()"
+    [activeTab]="activeTab()"
+    (langChange)="lang.set($event)"
+    (displayModeChange)="displayMode.set($event)"
+    (instrumentModeChange)="onInstrumentModeChange($event)"
+    (tuningChange)="selectedTuningId.set($event)"
+    (tabChange)="onTabChange($event)">
+  </app-header>
+
+  <main class="main-content">
+    @if (activeTab() === 'songs') {
+      <app-song-player
+        [lang]="lang()"
+        [tuning]="currentTuning()"
+        [instrumentMode]="instrumentMode()"
+        [initialSongId]="pendingSongId()"
+        (stateSync)="onSongStateSync($event)">
+      </app-song-player>
+    } @else {
+      <!-- Barre d'outils discrets (fermés par défaut pour garder l'écran aéré) -->
+      <div class="explorer-tools-strip">
+        <button
+          type="button"
+          class="tool-pill"
+          [class.active]="activeTool() === 'circle'"
+          (click)="toggleExplorerTool('circle')">
+          {{ i18n.t('tools.circle') }}
+        </button>
+        <button
+          type="button"
+          class="tool-pill"
+          [class.active]="activeTool() === 'improv'"
+          (click)="toggleExplorerTool('improv')">
+          {{ i18n.t('tools.improv') }}
+        </button>
+        <button
+          type="button"
+          class="tool-pill"
+          [class.active]="reverseMode()"
+          (click)="toggleReverseMode()">
+          {{ i18n.t('tools.reverse') }}
+        </button>
+      </div>
+
+      @if (activeTool() === 'circle') {
+        <app-circle-of-fifths
+          [keyRoot]="keyRoot()"
+          [scaleId]="scaleId()"
+          [lang]="lang()"
+          (keySelect)="onCircleKeySelect($event)"
+          (chordSelect)="onChordSelect($event)">
+        </app-circle-of-fifths>
+      }
+
+      @if (activeTool() === 'improv') {
+        <app-improv-progression
+          [keyRoot]="keyRoot()"
+          [scaleId]="scaleId()"
+          [lang]="lang()"
+          [guideTonesEnabled]="guideTonesMode()"
+          (guideTonesChange)="guideTonesMode.set($event)"
+          (chordFocus)="onChordSelect($event)"
+          (openInPlayer)="onOpenGeneratedInPlayer($event)">
+        </app-improv-progression>
+      }
+
+      <app-theory-controls
+        [lang]="lang()"
+        [keyRoot]="keyRoot()"
+        [scaleId]="scaleId()"
+        [scaleNotes]="scaleNotes()"
+        [diatonicChords]="diatonicChords()"
+        [useSeventhChords]="useSeventhChords()"
+        [activeChordRoot]="activeChordRoot()"
+        [activeChordId]="activeChordId()"
+        [activeChordNotes]="activeChordNotes()"
+        (keyRootChange)="onKeyRootChange($event)"
+        (scaleIdChange)="onScaleIdChange($event)"
+        (seventhToggleChange)="useSeventhChords.set($event)"
+        (chordSelect)="onChordSelect($event)"
+        (playScale)="playCurrentScale()"
+        (playChord)="playCurrentChord()">
+      </app-theory-controls>
+    }
+
+    <!-- Barre Détecteur d'accord inversé (visible uniquement quand activée) -->
+    @if (reverseMode()) {
+      <app-reverse-chord-bar
+        [midiNotes]="reverseMidiNotes()"
+        [lang]="lang()"
+        (playSelected)="playReverseNotes()"
+        (clearSelected)="clearReverseNotes()"
+        (applyChord)="onReverseApplyChord($event)"
+        (applyScale)="onReverseApplyScale($event)">
+      </app-reverse-chord-bar>
+    }
+
+    <div class="workspace-row">
+      @if (instrumentMode() === 'guitar') {
+        <app-fretboard
+          [tuning]="currentTuning()"
+          [lang]="lang()"
+          [displayMode]="displayMode()"
+          [keyRoot]="keyRoot()"
+          [scaleId]="scaleId()"
+          [activeChordRoot]="activeChordRoot()"
+          [activeChordId]="activeChordId()"
+          [activeVoicing]="activeVoicing()"
+          [reverseMode]="reverseMode()"
+          [selectedFrets]="selectedGuitarFrets()"
+          [highlightGuideTones]="guideTonesMode()"
+          (fretPick)="onGuitarFretPick($event)">
+        </app-fretboard>
+
+        <app-chord-diagram
+          [chordRoot]="activeChordRoot()"
+          [chordId]="activeChordId()"
+          [tuning]="currentTuning()"
+          [lang]="lang()"
+          [displayMode]="displayMode()"
+          [capoFret]="activeCapoFret()"
+          (voicingSelected)="activeVoicing.set($event)">
+        </app-chord-diagram>
+      } @else {
+        <app-piano-keyboard
+          [lang]="lang()"
+          [displayMode]="displayMode()"
+          [keyRoot]="keyRoot()"
+          [scaleId]="scaleId()"
+          [activeChordRoot]="activeChordRoot()"
+          [activeChordId]="activeChordId()"
+          [activeVoicing]="activePianoVoicing()"
+          [reverseMode]="reverseMode()"
+          [selectedMidiNotes]="selectedPianoMidi()"
+          [highlightGuideTones]="guideTonesMode()"
+          (keyPick)="onPianoKeyPick($event)">
+        </app-piano-keyboard>
+
+        <app-piano-chord-panel
+          [chordRoot]="activeChordRoot()"
+          [chordId]="activeChordId()"
+          [lang]="lang()"
+          [displayMode]="displayMode()"
+          (voicingSelected)="activePianoVoicing.set($event)">
+        </app-piano-chord-panel>
+      }
+    </div>
+  </main>
+</div>

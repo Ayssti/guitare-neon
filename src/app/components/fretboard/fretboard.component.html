@@ -1,0 +1,86 @@
+<section class="fretboard-panel">
+  <div class="fretboard-toolbar">
+    <div class="legend">
+      <span class="leg-item"><i class="dot root"></i> {{ i18n.t('legend.root') }}</span>
+      <span class="leg-item"><i class="dot third"></i> {{ i18n.t('legend.third') }}</span>
+      <span class="leg-item"><i class="dot fifth"></i> {{ i18n.t('legend.fifth') }}</span>
+      <span class="leg-item"><i class="dot seventh"></i> {{ i18n.t('legend.seventh') }}</span>
+      <span class="leg-item"><i class="dot extension"></i> {{ i18n.t('legend.extension') }}</span>
+      <span class="leg-item"><i class="dot scale"></i> {{ i18n.t('legend.scale') }}</span>
+    </div>
+
+    <div class="toolbar-actions">
+      <label class="check-label">
+        <input type="checkbox" [checked]="showScaleOverlay()" (change)="showScaleOverlay.set(!showScaleOverlay())">
+        {{ i18n.t('board.showScale') }}
+      </label>
+
+      <label class="check-label">
+        <input type="checkbox" [checked]="highlightVoicingOnly()" (change)="highlightVoicingOnly.set(!highlightVoicingOnly())">
+        {{ i18n.t('board.voicingOnly') }}
+      </label>
+
+      <div class="zone-group">
+        @for (z of fretZones; track z) {
+          <button
+            type="button"
+            [class.active]="fretRange() === z"
+            (click)="fretRange.set(z)">
+            {{ z === 'all' ? i18n.t('board.all') : i18n.t('board.frets') + ' ' + z }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="fretboard-scroll">
+    <div class="fretboard-grid" [attr.aria-label]="i18n.t('board.fretboardAria')">
+      <!-- Numéros de frettes -->
+      <div class="fret-numbers-row">
+        <div class="string-label-spacer"></div>
+        @for (f of frets; track f) {
+          <div class="fret-num" [class.nut]="f === 0" [class.marked]="singleMarkers.has(f) || doubleMarkers.has(f)">
+            {{ f === 0 ? '0' : f }}
+          </div>
+        }
+      </div>
+
+      <!-- 6 Cordes -->
+      @for (stringIdx of displayStrings; track stringIdx) {
+        <div class="string-row">
+          <div class="open-string-name">{{ getOpenStringLabel(stringIdx) }}</div>
+          @for (f of frets; track f) {
+            @let cell = getCell(stringIdx, f);
+            <div
+              class="fret-cell"
+              [class.nut-cell]="f === 0"
+              [class.dimmed]="!isFretInZone(f) && !highlightVoicingOnly()"
+              (click)="playFret(stringIdx, f)">
+              <div class="string-wire" [style.height.px]="1.2 + (5 - stringIdx) * 0.42"></div>
+
+              @if (stringIdx === 2 && singleMarkers.has(f)) {
+                <span class="inlay-dot"></span>
+              }
+              @if ((stringIdx === 1 || stringIdx === 3) && doubleMarkers.has(f)) {
+                <span class="inlay-dot"></span>
+              }
+
+              @if (cell.visible) {
+                <span
+                  class="note-badge"
+                  [attr.data-role]="cell.role"
+                  [class.voicing-ring]="cell.inVoicing"
+                  [class.scale-soft]="!cell.inChord"
+                  [class.reverse-picked]="cell.isReverseSelected"
+                  [class.guide-tone-focus]="highlightGuideTones() && cell.isGuideTone"
+                  [class.guide-tone-muted]="highlightGuideTones() && !cell.isGuideTone">
+                  {{ cell.label }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,76 @@
+{
+  "name": "guitare-neon",
+  "version": "1.0.0",
+  "description": "GuitareNeon - Application Angular 22 (Zoneless + Signals) + Electron d'aide à la guitare et théorie musicale (Dark Solarized)",
+  "author": "GuitareNeon",
+  "main": "electron/main.js",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve --port 4200",
+    "build": "ng build --configuration production --base-href ./",
+    "build:dev": "ng build --base-href ./",
+    "lint": "eslint \"src/**/*.{ts,html}\"",
+    "electron:dev": "concurrently -k \"ng serve --port 4200\" \"wait-on http://localhost:4200 && cross-env ELECTRON_START_URL=http://localhost:4200 electron .\"",
+    "electron:start": "npm run build && electron .",
+    "electron:build": "npm run build && electron-builder",
+    "electron:build:nsis": "npm run build && electron-builder --win nsis --x64",
+    "electron:build:linux": "npm run build && electron-builder --linux"
+  },
+  "dependencies": {
+    "@angular/common": "^22.0.0",
+    "@angular/compiler": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.8.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.0.0",
+    "@angular/cli": "^22.0.0",
+    "@angular/compiler-cli": "^22.0.0",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "^22.8.0",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.74.0",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.guitareneon.app",
+    "productName": "GuitareNeon",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/guitare-neon/browser/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "script": "electron/installer.nsi"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  },
+  "allowScripts": {
+    "electron@35.7.5": true
+  }
+}

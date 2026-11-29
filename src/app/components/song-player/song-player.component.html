@@ -1,0 +1,561 @@
+<section class="song-panel">
+  <!-- Barre supérieure épurée -->
+  <div class="song-top-bar">
+    <div class="song-picker">
+      <button type="button" class="song-selector-btn" (click)="showLibrary.set(true)" [title]="i18n.t('player.openLibrary')">
+        <span class="sel-icon">📚</span>
+        <span class="sel-title">{{ activeSong().title }}</span>
+        @if (activeSong().audioTrackId) {
+          <span class="sel-mp3-dot">♫</span>
+        }
+        <span class="sel-meta">{{ activeSong().artist }}</span>
+        <span class="sel-chevron">▾</span>
+      </button>
+
+      <label class="file-btn btn-mp3" [class.disabled]="isAnalyzing()">
+        {{ i18n.t('player.importMp3') }}
+        <input type="file" accept=".mp3,audio/mpeg,audio/*" (change)="importMp3($event)" [disabled]="isAnalyzing()" hidden>
+      </label>
+    </div>
+
+    <div class="top-right-actions">
+      <button
+        type="button"
+        [class.active-btn]="showTransposeBar() || transposeSemitones() !== 0 || effectiveCapo() > 0"
+        (click)="showTransposeBar.set(!showTransposeBar())">
+        @if (transposeSemitones() !== 0 || effectiveCapo() > 0) {
+          @if (transposeSemitones() !== 0) {
+            {{ transposeSemitones() > 0 ? '+' : '' }}{{ transposeSemitones() }} {{ i18n.t('transpose.semitones') }}
+          }
+          @if (transposeSemitones() !== 0 && effectiveCapo() > 0) { · }
+          @if (effectiveCapo() > 0) {
+            Capo {{ effectiveCapo() }}
+          }
+        } @else {
+          ± {{ i18n.t('transpose.btn') }}
+        }
+      </button>
+      <button
+        type="button"
+        [class.active-btn]="showQuickEditor()"
+        (click)="showQuickEditor.set(!showQuickEditor())">
+        {{ showQuickEditor() ? i18n.t('player.closeEditor') : i18n.t('player.editGrid') }}
+      </button>
+    </div>
+  </div>
+
+  @if (isAnalyzing()) {
+    <div class="analysis-banner">
+      <span class="pulse-dot"></span>
+      <span>{{ analysisStatus() }}</span>
+    </div>
+  }
+
+  @if (importError()) {
+    <p class="error-banner">{{ importError() }}</p>
+  }
+
+  <!-- Contrôles de transport -->
+  <div class="transport-bar">
+    <div class="transport-btns">
+      <button type="button" class="btn-play" [class.playing]="isPlaying()" (click)="togglePlay()" [disabled]="isAnalyzing()">
+        {{ isPlaying() ? i18n.t('player.pause') : i18n.t('player.play') }}
+      </button>
+      <button type="button" (click)="stop()" [disabled]="isAnalyzing()">{{ i18n.t('player.stop') }}</button>
+    </div>
+
+    <div class="bpm-control">
+      <label>
+        BPM : <strong>{{ activeSong().bpm }}</strong>
+        @if (activeSong().audioTrackId && audioPlaybackRate() !== 1) {
+          <span class="speed-pill" [title]="i18n.t('player.speedTip')">{{ audioPlaybackRate() }}×</span>
+        }
+      </label>
+      <input
+        type="range"
+        min="45"
+        max="220"
+        [ngModel]="activeSong().bpm"
+        (ngModelChange)="onBpmChange($event)">
+      @if (activeSong().bpm !== defaultBpm()) {
+        <button
+          type="button"
+          class="btn-tiny active"
+          (click)="resetToDefaultBpm()"
+          [title]="i18n.t('player.resetBpmTip') + ' (' + defaultBpm() + ' BPM)'">
+          ↺ {{ defaultBpm() }}
+        </button>
+      }
+    </div>
+
+    <div class="beat-dots">
+      @for (b of [0, 1, 2, 3]; track b) {
+        <span class="beat-dot" [class.active]="isPlaying() && currentBeat() === b" [class.accent]="b === 0"></span>
+      }
+    </div>
+
+    <div class="toggles-row">
+      <label><input type="checkbox" [(ngModel)]="metronomeEnabled"> {{ i18n.t('player.metronome') }}</label>
+      <label><input type="checkbox" [(ngModel)]="accompanimentEnabled"> {{ i18n.t('player.audioChords') }}</label>
+      <label><input type="checkbox" [(ngModel)]="loopEnabled"> {{ i18n.t('player.loop') }}</label>
+    </div>
+
+    <button
+      type="button"
+      class="active-key-badge"
+      [class.editing]="showKeyEditor()"
+      (click)="showKeyEditor.set(!showKeyEditor())"
+      [title]="i18n.t('player.editKeyTip')">
+      <span class="badge-lbl">{{ i18n.t('player.key') }}</span>
+      <strong>{{ formatKeyLabel(effectiveContext().keyRootStr, effectiveContext().scaleId) }}</strong>
+      @if (effectiveCapo() > 0) {
+        <span class="capo-tag">Capo {{ effectiveCapo() }}</span>
+      }
+      <span class="key-edit-icon">✎</span>
+    </button>
+  </div>
+
+  <!-- Barre compacte d'édition de la tonalité du morceau -->
+  @if (showKeyEditor()) {
+    <div class="key-editor-bar">
+      <div class="key-editor-fields">
+        <span class="ke-label">{{ i18n.t('player.songKeyTitle') }}</span>
+        <select [ngModel]="activeSong().defaultKeyRoot" (ngModelChange)="onSongKeyRootChange($event)">
+          @for (r of theory.roots; track $index) {
+            <option [value]="theory.formatNoteAscii(r)">{{ theory.formatNote(r, lang()) }}</option>
+          }
+        </select>
+        <select [ngModel]="activeSong().defaultScaleId" (ngModelChange)="onSongScaleChange($event)">
+          @for (s of theory.scales; track s.id) {
+            <option [value]="s.id">{{ i18n.lang() === 'fr' ? s.nameFr : s.nameEn }}</option>
+          }
+        </select>
+      </div>
+
+      @if (activeSong().audioTrackId) {
+        <button
+          type="button"
+          class="btn-sync"
+          (click)="reanalyzeCurrentAudio(true, true)"
+          [disabled]="isAnalyzing()">
+          {{ i18n.t('player.redetectWithKey') }}
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Barre compacte Transposition & Capo -->
+  @if (showTransposeBar()) {
+    <div class="transpose-bar">
+      <div class="transpose-group">
+        <span class="tr-label">{{ i18n.t('transpose.label') }}</span>
+        <button type="button" class="btn-tiny" (click)="adjustTranspose(-1)" [disabled]="transposeSemitones() <= -12">−1</button>
+        <strong class="tr-val">{{ transposeSemitones() > 0 ? '+' : '' }}{{ transposeSemitones() }} {{ i18n.t('transpose.semitones') }}</strong>
+        <button type="button" class="btn-tiny" (click)="adjustTranspose(1)" [disabled]="transposeSemitones() >= 12">+1</button>
+        @if (transposeSemitones() !== 0) {
+          <button type="button" class="btn-tiny active" (click)="adjustTranspose(-transposeSemitones())">{{ i18n.t('transpose.reset') }}</button>
+          @if (!activeSong().audioTrackId) {
+            <button type="button" class="btn-sync" (click)="bakeTranspositionToChart()" [title]="i18n.t('transpose.bakeTip')">
+              {{ i18n.t('transpose.bake') }}
+            </button>
+          } @else {
+            <span class="mp3-pitch-pill">{{ i18n.t('transpose.mp3PitchNote') }}</span>
+          }
+        }
+      </div>
+
+      @if (instrumentMode() === 'guitar') {
+        <div class="transpose-group">
+          <label class="tr-label">{{ i18n.t('transpose.capo') }}</label>
+          <select class="capo-select" [ngModel]="capoFret()" (ngModelChange)="setCapo($event)">
+            <option [ngValue]="0">{{ i18n.t('transpose.capoNone') }}</option>
+            @for (f of capoOptions.slice(1); track f) {
+              <option [ngValue]="f">{{ i18n.t('transpose.capoFret') }} {{ f }}</option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Barre audio MP3 -->
+  @if (activeSong().audioTrackId) {
+    <div class="mp3-bar">
+      <div class="mp3-row">
+        <span class="mp3-badge" [title]="activeSong().audioFileName || i18n.t('player.audioTrack')">
+          ♫ {{ activeSong().audioFileName || i18n.t('player.audioTrack') }}
+        </span>
+
+        <div class="mp3-seek">
+          <span class="time-code">{{ formatTime(audioCurrentTime()) }}</span>
+          <input
+            type="range"
+            min="0"
+            [max]="audioDuration() || 1"
+            step="0.1"
+            [ngModel]="audioCurrentTime()"
+            (ngModelChange)="onAudioSeek($event)"
+            [disabled]="!hasAudioLoaded()">
+          <span class="time-code">{{ formatTime(audioDuration()) }}</span>
+        </div>
+
+        <div class="mp3-speed" [title]="i18n.t('player.speedPresetTip')">
+          @for (rate of [0.75, 0.85, 1]; track rate) {
+            <button
+              type="button"
+              class="btn-tiny"
+              [class.active]="audioPlaybackRate() === rate"
+              (click)="setPlaybackRatePreset(rate)">
+              {{ rate }}×
+            </button>
+          }
+        </div>
+
+        <div class="mp3-vol">
+          <span [title]="i18n.t('player.volumeTip')">🔊</span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            [(ngModel)]="audioVolume"
+            (ngModelChange)="onVolumeChange()">
+        </div>
+
+        <button
+          type="button"
+          class="btn-tiny"
+          [class.active]="showMp3Calibration()"
+          (click)="showMp3Calibration.set(!showMp3Calibration())"
+          [title]="i18n.t('player.calibrationTip')">
+          {{ i18n.t('player.calibration') }}
+        </button>
+      </div>
+
+      @if (showMp3Calibration()) {
+        <div class="mp3-sync-row">
+          <label class="offset-field" [title]="i18n.t('player.offsetTip')">
+            {{ i18n.t('player.offsetLabel') }}
+            <input
+              type="number"
+              min="0"
+              step="0.05"
+              [(ngModel)]="activeSong().audioOffsetSec"
+              (ngModelChange)="onOffsetChange()">
+          </label>
+
+          <div class="mp3-actions">
+            <button type="button" class="btn-sync" (click)="reanalyzeCurrentAudio(true)" [disabled]="isAnalyzing()">
+              {{ i18n.t('player.redetectBpm') }}
+            </button>
+            <button type="button" class="btn-sync" (click)="reanalyzeCurrentAudio(false)" [disabled]="isAnalyzing()">
+              {{ i18n.t('player.redetectFull') }}
+            </button>
+            <button type="button" class="btn-danger-ghost" (click)="removeAudioFromCurrentSong()" [disabled]="isAnalyzing()">
+              {{ i18n.t('player.removeMp3') }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Barre de navigation de structure + bouton éditeur simple -->
+  @if (songSections().length > 0) {
+    <div class="structure-bar">
+      <div class="structure-pills">
+        @for (sec of songSections(); track sec.index) {
+          <button
+            type="button"
+            class="section-pill"
+            [attr.data-kind]="sec.kind"
+            [class.active]="sec.index === activeSectionIndex()"
+            [class.looped]="sec.index === loopedSectionIdx()"
+            (click)="jumpToSection(sec.index)"
+            [title]="i18n.t('player.goTo') + ' ' + sec.title + ' (M' + (sec.startIdx + 1) + '–M' + (sec.endIdx + 1) + ')'">
+            <span>{{ sec.title }}</span>
+            <span class="pill-len">{{ sec.measures.length }}m</span>
+          </button>
+        }
+      </div>
+
+      <div class="structure-controls">
+        <button
+          type="button"
+          class="btn-tiny"
+          [class.active]="showStructureEditor()"
+          (click)="showStructureEditor.set(!showStructureEditor())"
+          [title]="i18n.t('player.structureBtnTip')">
+          {{ i18n.t('player.structureBtn') }}
+        </button>
+
+        <div class="view-switcher">
+          <button type="button" [class.active]="viewMode() === 'structured'" (click)="viewMode.set('structured')">{{ i18n.t('player.viewSections') }}</button>
+          <button type="button" [class.active]="viewMode() === 'grid'" (click)="viewMode.set('grid')">{{ i18n.t('player.viewGrid') }}</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Éditeur de structure simple et pliable -->
+  @if (showStructureEditor()) {
+    <div class="structure-editor">
+      <div class="se-head">
+        <span>{{ i18n.t('player.structureTitle') }}</span>
+        <button
+          type="button"
+          class="btn-sync"
+          (click)="splitSectionAtCurrent()"
+          [title]="i18n.t('player.newSectionTip')">
+          {{ i18n.t('player.newSectionAt') }}{{ currentMeasureIdx() + 1 }}
+        </button>
+      </div>
+
+      <div class="se-rows">
+        @for (sec of songSections(); track sec.index) {
+          <div class="se-row">
+            <input
+              type="text"
+              class="se-name"
+              [ngModel]="sec.rawTitle"
+              (ngModelChange)="renameSection(sec.startIdx, $event)"
+              (blur)="finalizeSectionName(sec.startIdx)"
+              [placeholder]="i18n.t('player.sectionPlaceholder')">
+
+            <div class="se-bounds">
+              <button
+                type="button"
+                class="btn-tiny"
+                [disabled]="sec.index === 0 || sec.startIdx <= songSections()[sec.index - 1].startIdx + 1"
+                (click)="shiftSectionStart(sec.index, -1)"
+                [title]="i18n.t('player.shiftPrev')">
+                −
+              </button>
+              <span class="se-range">M{{ sec.startIdx + 1 }}–M{{ sec.endIdx + 1 }}</span>
+              <button
+                type="button"
+                class="btn-tiny"
+                [disabled]="sec.index === 0 || sec.startIdx >= sec.endIdx"
+                (click)="shiftSectionStart(sec.index, 1)"
+                [title]="i18n.t('player.shiftNext')">
+                +
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="btn-tiny"
+              [disabled]="sec.index === 0"
+              (click)="mergeSectionWithPrevious(sec.index)"
+              [title]="i18n.t('player.mergePrev')">
+              ✕
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Mesures : Vue Structurée ou Grille Linéaire -->
+  <div class="sections-viewport" [class.scrollable]="activeSong().measures.length > 16" #sectionsContainer>
+    @if (viewMode() === 'structured') {
+      <div class="sections-list">
+        @for (sec of songSections(); track sec.index) {
+          @let isCollapsed = collapsedSections().has(sec.index);
+          <div
+            class="section-block"
+            [attr.data-kind]="sec.kind"
+            [class.active-section]="sec.index === activeSectionIndex()"
+            [class.looped-section]="sec.index === loopedSectionIdx()">
+
+            <div class="section-header" (click)="jumpToSection(sec.index)">
+              <div class="section-header-left">
+                <button
+                  type="button"
+                  class="btn-collapse"
+                  (click)="$event.stopPropagation(); toggleSectionCollapse(sec.index)">
+                  {{ isCollapsed ? '▸' : '▾' }}
+                </button>
+                <span class="section-badge" [attr.data-kind]="sec.kind">{{ sec.title }}</span>
+                <span class="section-range">M{{ sec.startIdx + 1 }}–M{{ sec.endIdx + 1 }}</span>
+                @if (isCollapsed) {
+                  <span class="section-preview">{{ sec.chordPreview }}</span>
+                }
+              </div>
+
+              <div class="section-header-actions" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  class="btn-section-action"
+                  [class.active]="loopedSectionIdx() === sec.index"
+                  (click)="toggleLoopSection(sec.index)"
+                  [title]="i18n.t('player.loopSectionTip')">
+                  {{ loopedSectionIdx() === sec.index ? i18n.t('player.loopActive') : '🔁' }}
+                </button>
+              </div>
+            </div>
+
+            @if (!isCollapsed) {
+              <div class="section-measures-grid">
+                @for (item of sec.measures; track item.measure.id) {
+                  @let m = item.measure;
+                  @let i = item.globalIndex;
+                  @let chordParts = formatMeasureChordParts(m.chord);
+                  <div
+                    class="measure-card"
+                    [attr.data-measure-idx]="i"
+                    [class.current]="i === currentMeasureIdx()"
+                    [class.has-mod]="!!m.keyRoot || !!m.keyScaleId"
+                    (click)="jumpToMeasure(i)">
+
+                    <div class="measure-top">
+                      <span class="m-num">M{{ i + 1 }}</span>
+                      @if (getMeasureRoman(i); as deg) {
+                        <span class="m-roman">{{ deg }}</span>
+                      }
+                      <button
+                        type="button"
+                        class="btn-mini-edit"
+                        (click)="$event.stopPropagation(); editingMeasureIdx.set(editingMeasureIdx() === i ? null : i)"
+                        [title]="i18n.t('player.editMeasureTip')">
+                        ✎
+                      </button>
+                    </div>
+
+                    <div class="m-chord">
+                      <span class="chord-root">{{ chordParts.rootLabel }}</span>@if (chordParts.qualityLabel) {<span class="chord-qual">{{ chordParts.separator }}{{ chordParts.qualityLabel }}</span>}
+                    </div>
+
+                    @if (m.keyRoot || m.keyScaleId) {
+                      <div class="m-mod-tag">⇄ {{ formatKeyLabel(m.keyRoot, m.keyScaleId) }}</div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="measures-grid">
+        @for (m of activeSong().measures; track m.id; let i = $index) {
+          @let chordParts = formatMeasureChordParts(m.chord);
+          <div
+            class="measure-card"
+            [attr.data-measure-idx]="i"
+            [class.current]="i === currentMeasureIdx()"
+            [class.has-mod]="!!m.keyRoot || !!m.keyScaleId"
+            (click)="jumpToMeasure(i)">
+
+            <div class="measure-top">
+              <span class="m-num">M{{ i + 1 }}</span>
+              @if (getMeasureRoman(i); as deg) {
+                <span class="m-roman">{{ deg }}</span>
+              }
+              @if (m.section) {
+                <span class="m-section">{{ m.section }}</span>
+              }
+              <button
+                type="button"
+                class="btn-mini-edit"
+                (click)="$event.stopPropagation(); editingMeasureIdx.set(editingMeasureIdx() === i ? null : i)"
+                [title]="i18n.t('player.editMeasureTip')">
+                ✎
+              </button>
+            </div>
+
+            <div class="m-chord">
+              <span class="chord-root">{{ chordParts.rootLabel }}</span>@if (chordParts.qualityLabel) {<span class="chord-qual">{{ chordParts.separator }}{{ chordParts.qualityLabel }}</span>}
+            </div>
+
+            @if (m.keyRoot || m.keyScaleId) {
+              <div class="m-mod-tag">⇄ {{ formatKeyLabel(m.keyRoot, m.keyScaleId) }}</div>
+            }
+          </div>
+        }
+        <button type="button" class="measure-add-card" (click)="addMeasure()">{{ i18n.t('player.addMeasure') }}</button>
+      </div>
+    }
+  </div>
+
+  <!-- Éditeur de la mesure sélectionnée -->
+  @if (editingMeasureIdx() !== null) {
+    @let idx = editingMeasureIdx()!;
+    @if (activeSong().measures[idx]; as em) {
+      <div class="measure-editor-box">
+        <div class="editor-row">
+          <div class="field">
+            <label>{{ i18n.t('player.chordInputLabel') }}</label>
+            <input [(ngModel)]="em.chord" (ngModelChange)="saveChanges()">
+          </div>
+          <div class="field">
+            <label>{{ i18n.t('player.beats') }}</label>
+            <input type="number" min="1" max="12" [(ngModel)]="em.beats" (ngModelChange)="saveChanges()" style="width: 72px;">
+          </div>
+          <div class="field">
+            <label>{{ i18n.t('player.modRoot') }}</label>
+            <select [(ngModel)]="em.keyRoot" (ngModelChange)="saveChanges()">
+              <option [ngValue]="undefined">{{ i18n.t('player.keep') }}</option>
+              @for (r of theory.roots; track $index) {
+                <option [value]="theory.formatNoteAscii(r)">{{ theory.formatNote(r, lang()) }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label>{{ i18n.t('player.modScale') }}</label>
+            <select [(ngModel)]="em.keyScaleId" (ngModelChange)="saveChanges()">
+              <option [ngValue]="undefined">{{ i18n.t('player.keep') }}</option>
+              @for (s of theory.scales; track s.id) {
+                <option [value]="s.id">{{ i18n.lang() === 'fr' ? s.nameFr : s.nameEn }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label>{{ i18n.t('player.section') }}</label>
+            <input type="text" [ngModel]="em.section || ''" [placeholder]="i18n.t('player.sectionEx')" (ngModelChange)="onMeasureSectionEdit(em, $event)">
+          </div>
+          <button type="button" class="btn-danger" (click)="removeMeasure(idx)">{{ i18n.t('player.delete') }}</button>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Éditeur rapide texte -->
+  @if (showQuickEditor()) {
+    <div class="quick-editor">
+      <div class="meta-row">
+        <input [(ngModel)]="activeSong().title" (ngModelChange)="saveChanges()" [placeholder]="i18n.t('player.titlePlaceholder')">
+        <input [(ngModel)]="activeSong().artist" (ngModelChange)="saveChanges()" [placeholder]="i18n.t('player.artistPlaceholder')">
+        <input [(ngModel)]="activeSong().category" (ngModelChange)="saveChanges()" [placeholder]="i18n.t('player.categoryPlaceholder')">
+      </div>
+
+      <label class="quick-label">
+        {{ i18n.t('player.quickLabelStart') }} <code># Nom</code>{{ i18n.t('player.quickLabelMid') }} <code>|</code>{{ i18n.t('player.quickLabelEnd') }} <code>[Key:scale]</code>) :
+      </label>
+      <div class="quick-input-row">
+        <textarea rows="4" [(ngModel)]="quickText" placeholder="# Verse&#10;[G:major] Am7 | D7 | Gmaj7 | Cmaj7"></textarea>
+        <button type="button" class="btn-apply" (click)="applyQuickText()">{{ i18n.t('player.apply') }}</button>
+      </div>
+    </div>
+  }
+</section>
+
+<!-- Bibliothèque de morceaux -->
+@if (showLibrary()) {
+  <app-song-library
+    [songs]="songs()"
+    [selectedSongId]="selectedSongId()"
+    [isAnalyzing]="isAnalyzing()"
+    (closed)="showLibrary.set(false)"
+    (selectSong)="selectSong($event)"
+    (createSong)="createNewSong()"
+    (importMp3)="importMp3($event)"
+    (importJson)="importJson($event)"
+    (exportJson)="exportJson()"
+    (toggleFavorite)="toggleFavorite($event)"
+    (moveSong)="moveSong($event)"
+    (duplicateSong)="duplicateSong($event)"
+    (deleteSong)="deleteSongById($event)"
+    (updateMeta)="updateSongMeta($event)">
+  </app-song-library>
+}

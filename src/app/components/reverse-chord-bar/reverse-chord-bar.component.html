@@ -1,0 +1,67 @@
+<section class="reverse-panel">
+  <div class="reverse-top">
+    <div class="selected-strip">
+      <span class="lbl">{{ i18n.t('reverse.selectedNotes') }}</span>
+      @if (sortedNoteNames().length > 0) {
+        @for (n of sortedNoteNames(); track $index) {
+          <span class="picked-pill">{{ n }}</span>
+        }
+      } @else {
+        <span class="hint">{{ i18n.t('reverse.hint') }}</span>
+      }
+    </div>
+
+    <div class="reverse-actions">
+      <button type="button" class="btn-play" (click)="playSelected.emit()" [disabled]="midiNotes().length === 0">
+        {{ i18n.t('reverse.play') }}
+      </button>
+      <button type="button" (click)="clearSelected.emit()" [disabled]="midiNotes().length === 0">
+        {{ i18n.t('reverse.clear') }}
+      </button>
+    </div>
+  </div>
+
+  @if (midiNotes().length >= 2) {
+    <div class="reverse-results">
+      <div class="res-group">
+        <span class="lbl">{{ i18n.t('reverse.detectedChords') }}</span>
+        @if (chordMatches().length > 0) {
+          <div class="pill-row">
+            @for (m of chordMatches(); track $index) {
+              <button
+                type="button"
+                class="match-pill"
+                [class.primary]="$index === 0"
+                (click)="applyChord.emit({ root: m.root, chordId: m.chordId })"
+                [title]="i18n.t('reverse.applyChordTip')">
+                <strong>{{ formatMatch(m) }}</strong>
+                @if (m.omittedFifth) {
+                  <span class="sub-tag">{{ i18n.t('reverse.noFifth') }}</span>
+                }
+              </button>
+            }
+          </div>
+        } @else {
+          <span class="hint">{{ i18n.t('reverse.noMatch') }}</span>
+        }
+      </div>
+
+      @if (scaleMatches().length > 0) {
+        <div class="res-group">
+          <span class="lbl">{{ i18n.t('reverse.compatibleScales') }}</span>
+          <div class="pill-row">
+            @for (sc of scaleMatches(); track $index) {
+              <button
+                type="button"
+                class="scale-pill"
+                (click)="applyScale.emit({ root: sc.root, scaleId: sc.scale.id })"
+                [title]="i18n.t('reverse.applyScaleTip')">
+                {{ theory.formatNote(sc.root, lang()) }} {{ i18n.lang() === 'fr' ? sc.scale.nameFr : sc.scale.nameEn }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>
