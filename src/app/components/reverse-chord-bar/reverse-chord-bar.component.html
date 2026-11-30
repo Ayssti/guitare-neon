@@ -32,7 +32,7 @@
                 type="button"
                 class="match-pill"
                 [class.primary]="$index === 0"
-                (click)="applyChord.emit({ root: m.root, chordId: m.chordId })"
+                (click)="applyChord.emit({ root: m.root, chordId: m.chordId, bass: m.bass })"
                 [title]="i18n.t('reverse.applyChordTip')">
                 <strong>{{ formatMatch(m) }}</strong>
                 @if (m.omittedFifth) {

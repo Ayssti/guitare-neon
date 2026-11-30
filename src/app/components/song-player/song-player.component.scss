@@ -934,6 +934,66 @@
   border-radius: var(--radius-sm);
 }
 
+.crema-alts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(88, 110, 117, 0.25);
+
+  .crema-alts-lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--cyan);
+  }
+}
+
+.crema-alts-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.crema-alt-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  border-radius: 999px;
+  background: var(--base02);
+  border: 1px solid var(--border-color);
+  color: var(--base2);
+
+  strong {
+    color: var(--base3);
+    font-weight: 700;
+  }
+
+  .alt-pct {
+    font-size: 0.68rem;
+    font-family: var(--font-mono);
+    color: var(--base01);
+  }
+
+  &.active {
+    background: rgba(181, 137, 0, 0.2);
+    border-color: var(--yellow);
+
+    strong { color: var(--yellow); }
+    .alt-pct { color: var(--yellow); }
+  }
+
+  &:hover:not(.active) {
+    border-color: var(--cyan);
+    background: rgba(var(--accent-rgb), 0.14);
+  }
+}
+
 .editor-row {
   display: flex;
   flex-wrap: wrap;

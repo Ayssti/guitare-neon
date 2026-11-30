@@ -53,25 +53,25 @@
         }
       </div>
 
-      <!-- 6 Cordes -->
-      @for (stringIdx of displayStrings; track stringIdx) {
+      <!-- Cordes (4, 5, 6 ou 7 cordes dynamiques) -->
+      @for (stringIdx of displayStrings(); track stringIdx) {
         <div class="string-row">
           @if (!leftHanded()) {
             <div class="open-string-name">{{ getOpenStringLabel(stringIdx) }}</div>
           }
           @for (f of displayedFrets(); track f) {
-            @let cell = getCell(stringIdx, f);
+            @let cell = gridCells()[stringIdx][f];
             <div
               class="fret-cell"
               [class.nut-cell]="f === 0"
               [class.dimmed]="!isFretInZone(f) && !highlightVoicingOnly()"
               (click)="playFret(stringIdx, f)">
-              <div class="string-wire" [style.height.px]="1.2 + (5 - stringIdx) * 0.42"></div>
+              <div class="string-wire" [style.height.px]="getStringWireHeight(stringIdx)"></div>
 
-              @if (stringIdx === 2 && singleMarkers.has(f)) {
+              @if (isSingleInlayRow(stringIdx) && singleMarkers.has(f)) {
                 <span class="inlay-dot"></span>
               }
-              @if ((stringIdx === 1 || stringIdx === 3) && doubleMarkers.has(f)) {
+              @if (isDoubleInlayRow(stringIdx) && doubleMarkers.has(f)) {
                 <span class="inlay-dot"></span>
               }
 

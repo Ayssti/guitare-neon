@@ -1,95 +1,266 @@
-<aside class="diagram-panel">
-  <div class="diagram-header">
-    <div>
-      <h3>{{ i18n.t('diagram.title') }}</h3>
-      <div class="title-line">
-        <span class="chord-title">{{ theory.formatChordName(chordRoot(), chordId(), lang()) }}</span>
+<aside class="diagram-panel" [class.expanded]="expanded()">
+  @if (!expanded()) {
+    <!-- ===================================================================== -->
+    <!-- VUE COMPACTE (colonne droite aérée et lisible)                         -->
+    <!-- ===================================================================== -->
+    <div class="diagram-header">
+      <div>
+        <h3>{{ instrumentMode() === 'bass' ? i18n.t('diagram.bassTitle') : i18n.t('diagram.title') }}</h3>
+        <div class="title-line">
+          <span class="chord-title">{{ theory.formatChordName(chordRoot(), chordId(), lang(), effectiveBass()) }}</span>
+          @if (capoFret() > 0) {
+            <span class="capo-badge">Capo {{ capoFret() }}</span>
+          }
+          @if (voiceLeading()) {
+            <span class="vl-badge" [title]="i18n.t('vl.tip')">VL</span>
+          }
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-strum" (click)="strumCurrentVoicing()" [disabled]="!currentVoicing()" [title]="i18n.t('diagram.clickToPlay')">
+          {{ i18n.t('diagram.play') }}
+        </button>
+        <button type="button" class="btn-expand" (click)="toggleExpanded()" [title]="i18n.t('diagram.expandTip')">
+          ⊞ {{ i18n.t('diagram.gridShort') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Catégories principales -->
+    <div class="voicing-filters">
+      <button type="button" [class.active]="categoryFilter() === 'all'" (click)="setFilter('all')">{{ i18n.t('diagram.filterAll') }}</button>
+      <button type="button" [class.active]="categoryFilter() === 'full'" (click)="setFilter('full')">{{ i18n.t('diagram.filterFull') }}</button>
+      @if (hasShellVoicings()) {
+        <button type="button" [class.active]="categoryFilter() === 'shell'" (click)="setFilter('shell')">{{ i18n.t('diagram.filterShell') }}</button>
+      }
+      @if (hasTriadVoicings()) {
+        <button type="button" [class.active]="categoryFilter() === 'triad'" (click)="setFilter('triad')">{{ i18n.t('diagram.filterTriad') }}</button>
+      }
+    </div>
+
+    <!-- 2 sélecteurs propres et lisibles : Renversement & Zone du manche -->
+    <div class="compact-selects">
+      @if (inversionOptions().length > 1) {
+        <label class="select-field" [title]="i18n.t('diagram.invTip')">
+          <span>{{ i18n.t('diagram.invLabel') }}</span>
+          <select [value]="selectedInversion()" (change)="onInversionSelect($event)">
+            @if (selectedInversion() === -1 && effectiveBass()) {
+              <option [value]="-1">Slash /{{ theory.formatNote(effectiveBass()!, lang()) }}</option>
+            }
+            @for (opt of inversionOptions(); track opt.idx) {
+              <option [value]="opt.idx">{{ i18n.t(opt.labelKey) }} (/{{ theory.formatNote(opt.bassNote, lang()) }})</option>
+            }
+          </select>
+        </label>
+      }
+
+      <label class="select-field" [title]="i18n.t('diagram.zoneTip')">
+        <span>{{ i18n.t('diagram.zoneLabel') }}</span>
+        <select [value]="neckZone()" (change)="onZoneSelect($event)">
+          <option value="all">{{ i18n.t('diagram.filterAll') }}</option>
+          <option value="low" [disabled]="!availableZones().low">1–4</option>
+          <option value="mid" [disabled]="!availableZones().mid">5–8</option>
+          <option value="high" [disabled]="!availableZones().high">9+</option>
+        </select>
+      </label>
+    </div>
+
+    @if (currentVoicing(); as voicing) {
+      <div class="svg-wrapper" (click)="strumCurrentVoicing()" [title]="i18n.t('diagram.clickToPlay')">
+        <svg viewBox="0 0 194 218" class="chord-svg">
+          @if (voicing.baseFret === 1) {
+            <line [attr.x1]="nutBounds().x1" y1="34" [attr.x2]="nutBounds().x2" y2="34" stroke="#eee8d5" stroke-width="5" stroke-linecap="round" />
+          } @else {
+            <text [attr.x]="leftHanded() ? 170 : 4" y="55" fill="#93a1a1" font-size="11.5" font-weight="700">{{ voicing.baseFret }}fr</text>
+          }
+
+          @for (y of fretY; track $index) {
+            <line [attr.x1]="stringX()[0]" [attr.y1]="y" [attr.x2]="stringX()[stringX().length - 1]" [attr.y2]="y" stroke="#586e75" stroke-width="1.5" />
+          }
+
+          @for (x of stringX(); track $index) {
+            <line [attr.x1]="getStringX($index)" y1="34" [attr.x2]="getStringX($index)" y2="194" stroke="#839496" [attr.stroke-width]="getStringStrokeWidth($index)" />
+          }
+
+          @if (getBarreRect(voicing); as barre) {
+            <rect
+              [attr.x]="barre.x"
+              [attr.y]="barre.y"
+              [attr.width]="barre.width"
+              height="18"
+              rx="9"
+              fill="rgba(147, 161, 161, 0.28)"
+              stroke="rgba(147, 161, 161, 0.55)"
+              stroke-width="1" />
+          }
+
+          @for (fret of voicing.frets; track $index) {
+            @if (fret === null) {
+              <text [attr.x]="getStringX($index)" y="22" text-anchor="middle" fill="#586e75" font-size="13" font-weight="700">×</text>
+            } @else if (fret === 0) {
+              <circle [attr.cx]="getStringX($index)" cy="17" r="6.5" fill="none" [attr.stroke]="getDotColor($index, 0)" stroke-width="2.2" />
+            } @else {
+              <circle
+                [attr.cx]="getStringX($index)"
+                [attr.cy]="34 + (fret - voicing.baseFret + 0.5) * 32"
+                [attr.r]="dotRadius()"
+                [attr.fill]="getDotColor($index, fret)" />
+              <text
+                [attr.x]="getStringX($index)"
+                [attr.y]="34 + (fret - voicing.baseFret + 0.5) * 32 + 3.5"
+                text-anchor="middle"
+                fill="#fdf6e3"
+                [attr.font-size]="stringCount() >= 7 ? 8.5 : 10"
+                font-weight="700">
+                {{ getDotLabel($index, fret) }}
+              </text>
+            }
+          }
+        </svg>
+      </div>
+
+      <div class="voicing-pager">
+        <button type="button" class="btn-nav" (click)="prevVoicing()" [disabled]="voicings().length <= 1" [title]="i18n.t('diagram.prev')">‹</button>
+        <span class="pager-count">{{ selectedIndex() + 1 }} / {{ voicings().length }}</span>
+        <button type="button" class="btn-nav" (click)="nextVoicing()" [disabled]="voicings().length <= 1" [title]="i18n.t('diagram.next')">›</button>
+      </div>
+      <div class="voicing-meta">
+        @if (voicing.difficulty) {
+          <span class="diff-badge" [attr.data-diff]="voicing.difficulty">{{ getDifficultyLabel(voicing) }}</span>
+        }
+        <p class="voicing-name">{{ voicing.name }}</p>
+      </div>
+    } @else {
+      <p class="empty-msg">{{ i18n.t('diagram.empty') }}</p>
+    }
+  } @else {
+    <!-- ===================================================================== -->
+    <!-- VUE ÉTENDUE : GALERIE MULTI-POSITIONS PLEINE LARGEUR SOUS LE MANCHE   -->
+    <!-- ===================================================================== -->
+    <div class="gallery-toolbar">
+      <div class="gallery-brand">
+        <span class="chord-title">{{ theory.formatChordName(chordRoot(), chordId(), lang(), effectiveBass()) }}</span>
         @if (capoFret() > 0) {
           <span class="capo-badge">Capo {{ capoFret() }}</span>
         }
         @if (voiceLeading()) {
           <span class="vl-badge" [title]="i18n.t('vl.tip')">VL</span>
         }
+        <span class="count-pill">{{ voicings().length }} {{ i18n.t('diagram.positionsCount') }}</span>
+        <button type="button" class="btn-strum" (click)="strumCurrentVoicing()" [disabled]="!currentVoicing()">
+          {{ i18n.t('diagram.play') }}
+        </button>
+      </div>
+
+      <div class="gallery-controls">
+        <div class="pill-group">
+          <button type="button" [class.active]="categoryFilter() === 'all'" (click)="setFilter('all')">{{ i18n.t('diagram.filterAll') }}</button>
+          <button type="button" [class.active]="categoryFilter() === 'full'" (click)="setFilter('full')">{{ i18n.t('diagram.filterFull') }}</button>
+          @if (hasShellVoicings()) {
+            <button type="button" [class.active]="categoryFilter() === 'shell'" (click)="setFilter('shell')">{{ i18n.t('diagram.filterShell') }}</button>
+          }
+          @if (hasTriadVoicings()) {
+            <button type="button" [class.active]="categoryFilter() === 'triad'" (click)="setFilter('triad')">{{ i18n.t('diagram.filterTriad') }}</button>
+          }
+        </div>
+
+        @if (inversionOptions().length > 1) {
+          <div class="pill-group violet" [title]="i18n.t('diagram.invTip')">
+            <span class="group-lbl">{{ i18n.t('diagram.invLabel') }}</span>
+            @for (opt of inversionOptions(); track opt.idx) {
+              <button type="button" [class.active]="selectedInversion() === opt.idx" (click)="setInversion(opt.idx)">
+                {{ i18n.t(opt.labelKey) }} <small>/{{ theory.formatNote(opt.bassNote, lang()) }}</small>
+              </button>
+            }
+          </div>
+        }
+
+        <div class="pill-group yellow" [title]="i18n.t('diagram.zoneTip')">
+          <span class="group-lbl">{{ i18n.t('diagram.zoneLabel') }}</span>
+          <button type="button" [class.active]="neckZone() === 'all'" (click)="setNeckZone('all')">{{ i18n.t('diagram.filterAll') }}</button>
+          <button type="button" [class.active]="neckZone() === 'low'" [disabled]="!availableZones().low" (click)="setNeckZone('low')">1–4</button>
+          <button type="button" [class.active]="neckZone() === 'mid'" [disabled]="!availableZones().mid" (click)="setNeckZone('mid')">5–8</button>
+          <button type="button" [class.active]="neckZone() === 'high'" [disabled]="!availableZones().high" (click)="setNeckZone('high')">9+</button>
+        </div>
+
+        <button type="button" class="btn-expand active" (click)="toggleExpanded()" [title]="i18n.t('diagram.compactTip')">
+          ⤡ {{ i18n.t('diagram.compactShort') }}
+        </button>
       </div>
     </div>
-    <button type="button" class="btn-strum" (click)="strumCurrentVoicing()" [disabled]="!currentVoicing()">
-      {{ i18n.t('diagram.play') }}
-    </button>
-  </div>
 
-  <!-- Filtre discret de variations -->
-  <div class="voicing-filters">
-    <button type="button" [class.active]="categoryFilter() === 'all'" (click)="setFilter('all')">{{ i18n.t('diagram.filterAll') }}</button>
-    @if (hasOpenVoicings()) {
-      <button type="button" [class.active]="categoryFilter() === 'open'" (click)="setFilter('open')">{{ i18n.t('diagram.filterOpen') }}</button>
+    @if (voicings().length > 0) {
+      <div class="voicing-gallery-grid">
+        @for (voicing of voicings(); track voicing.name + ':' + $index) {
+          <button
+            type="button"
+            class="gallery-card"
+            [class.active]="$index === selectedIndex()"
+            (click)="selectAndPlayVoicing($index)">
+            <div class="card-top">
+              <span class="card-num">#{{ $index + 1 }}</span>
+              @if (voicing.difficulty) {
+                <span class="diff-badge" [attr.data-diff]="voicing.difficulty">{{ getDifficultyLabel(voicing) }}</span>
+              }
+            </div>
+
+            <svg viewBox="0 0 194 218" class="gallery-svg">
+              @if (voicing.baseFret === 1) {
+                <line [attr.x1]="nutBounds().x1" y1="34" [attr.x2]="nutBounds().x2" y2="34" stroke="#eee8d5" stroke-width="5" stroke-linecap="round" />
+              } @else {
+                <text [attr.x]="leftHanded() ? 170 : 4" y="55" fill="#93a1a1" font-size="11.5" font-weight="700">{{ voicing.baseFret }}fr</text>
+              }
+
+              @for (y of fretY; track $index) {
+                <line [attr.x1]="stringX()[0]" [attr.y1]="y" [attr.x2]="stringX()[stringX().length - 1]" [attr.y2]="y" stroke="#586e75" stroke-width="1.5" />
+              }
+
+              @for (x of stringX(); track $index) {
+                <line [attr.x1]="getStringX($index)" y1="34" [attr.x2]="getStringX($index)" y2="194" stroke="#839496" [attr.stroke-width]="getStringStrokeWidth($index)" />
+              }
+
+              @if (getBarreRect(voicing); as barre) {
+                <rect
+                  [attr.x]="barre.x"
+                  [attr.y]="barre.y"
+                  [attr.width]="barre.width"
+                  height="18"
+                  rx="9"
+                  fill="rgba(147, 161, 161, 0.28)"
+                  stroke="rgba(147, 161, 161, 0.55)"
+                  stroke-width="1" />
+              }
+
+              @for (fret of voicing.frets; track $index) {
+                @if (fret === null) {
+                  <text [attr.x]="getStringX($index)" y="22" text-anchor="middle" fill="#586e75" font-size="13" font-weight="700">×</text>
+                } @else if (fret === 0) {
+                  <circle [attr.cx]="getStringX($index)" cy="17" r="6.5" fill="none" [attr.stroke]="getDotColor($index, 0)" stroke-width="2.2" />
+                } @else {
+                  <circle
+                    [attr.cx]="getStringX($index)"
+                    [attr.cy]="34 + (fret - voicing.baseFret + 0.5) * 32"
+                    [attr.r]="dotRadius()"
+                    [attr.fill]="getDotColor($index, fret)" />
+                  <text
+                    [attr.x]="getStringX($index)"
+                    [attr.y]="34 + (fret - voicing.baseFret + 0.5) * 32 + 3.5"
+                    text-anchor="middle"
+                    fill="#fdf6e3"
+                    [attr.font-size]="stringCount() >= 7 ? 8.5 : 10"
+                    font-weight="700">
+                    {{ getDotLabel($index, fret) }}
+                  </text>
+                }
+              }
+            </svg>
+
+            <span class="gallery-name">{{ voicing.name }}</span>
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="empty-msg">{{ i18n.t('diagram.empty') }}</p>
     }
-    <button type="button" [class.active]="categoryFilter() === 'full'" (click)="setFilter('full')">{{ i18n.t('diagram.filterFull') }}</button>
-    @if (hasTriadVoicings()) {
-      <button type="button" [class.active]="categoryFilter() === 'triad'" (click)="setFilter('triad')">{{ i18n.t('diagram.filterTriad') }}</button>
-    }
-  </div>
-
-  @if (currentVoicing(); as voicing) {
-    <div class="svg-wrapper" (click)="strumCurrentVoicing()" [title]="i18n.t('diagram.clickToPlay')">
-      <svg viewBox="0 0 194 218" class="chord-svg">
-        @if (voicing.baseFret === 1) {
-          <line x1="30" y1="34" x2="164" y2="34" stroke="#eee8d5" stroke-width="5" stroke-linecap="round" />
-        } @else {
-          <text [attr.x]="leftHanded() ? 168 : 6" y="55" fill="#93a1a1" font-size="11.5" font-weight="700">{{ voicing.baseFret }}fr</text>
-        }
-
-        @for (y of fretY; track $index) {
-          <line x1="32" [attr.y1]="y" x2="162" [attr.y2]="y" stroke="#586e75" stroke-width="1.5" />
-        }
-
-        @for (x of stringX; track $index) {
-          <line [attr.x1]="getStringX($index)" y1="34" [attr.x2]="getStringX($index)" y2="194" stroke="#839496" [attr.stroke-width]="2.2 - $index * 0.22" />
-        }
-
-        @if (getBarreRect(voicing); as barre) {
-          <rect
-            [attr.x]="barre.x"
-            [attr.y]="barre.y"
-            [attr.width]="barre.width"
-            height="18"
-            rx="9"
-            fill="rgba(147, 161, 161, 0.28)"
-            stroke="rgba(147, 161, 161, 0.55)"
-            stroke-width="1" />
-        }
-
-        @for (fret of voicing.frets; track $index) {
-          @if (fret === null) {
-            <text [attr.x]="getStringX($index)" y="22" text-anchor="middle" fill="#586e75" font-size="13" font-weight="700">×</text>
-          } @else if (fret === 0) {
-            <circle [attr.cx]="getStringX($index)" cy="17" r="6.5" fill="none" [attr.stroke]="getDotColor($index, 0)" stroke-width="2.2" />
-          } @else {
-            <circle
-              [attr.cx]="getStringX($index)"
-              [attr.cy]="34 + (fret - voicing.baseFret + 0.5) * 32"
-              r="11"
-              [attr.fill]="getDotColor($index, fret)" />
-            <text
-              [attr.x]="getStringX($index)"
-              [attr.y]="34 + (fret - voicing.baseFret + 0.5) * 32 + 4"
-              text-anchor="middle"
-              fill="#fdf6e3"
-              font-size="9.5"
-              font-weight="700">
-              {{ getDotLabel($index, fret) }}
-            </text>
-          }
-        }
-      </svg>
-    </div>
-
-    <div class="voicing-pager">
-      <button type="button" class="btn-nav" (click)="prevVoicing()" [disabled]="voicings().length <= 1" [title]="i18n.t('diagram.prev')">‹</button>
-      <span class="pager-count">{{ selectedIndex() + 1 }} / {{ voicings().length }}</span>
-      <button type="button" class="btn-nav" (click)="nextVoicing()" [disabled]="voicings().length <= 1" [title]="i18n.t('diagram.next')">›</button>
-    </div>
-    <p class="voicing-name">{{ voicing.name }}</p>
-  } @else {
-    <p class="empty-msg">{{ i18n.t('diagram.empty') }}</p>
   }
 </aside>

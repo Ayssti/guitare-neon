@@ -633,6 +633,24 @@
     @let idx = editingMeasureIdx()!;
     @if (activeSong().measures[idx]; as em) {
       <div class="measure-editor-box">
+        @if (em.alternatives && em.alternatives.length > 0) {
+          <div class="crema-alts-row">
+            <span class="crema-alts-lbl">{{ i18n.t('player.cremaAlts') }}</span>
+            <div class="crema-alts-chips">
+              @for (alt of em.alternatives; track alt.chord) {
+                @let altParts = formatMeasureChordParts(alt.chord);
+                <button
+                  type="button"
+                  class="crema-alt-chip"
+                  [class.active]="em.chord === alt.chord"
+                  (click)="applyMeasureAlternative(em, alt.chord, idx)">
+                  <strong>{{ altParts.rootLabel }}{{ altParts.separator }}{{ altParts.qualityLabel }}</strong>
+                  <span class="alt-pct">{{ alt.confidence }}%</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
         <div class="editor-row">
           <div class="field">
             <label>{{ i18n.t('player.chordInputLabel') }}</label>

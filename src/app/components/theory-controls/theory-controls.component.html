@@ -42,7 +42,7 @@
       <h2>
         <span class="panel-dot dot-yellow"></span>
         {{ i18n.t('theory.activeChord') }}
-        <span class="highlight-chord">{{ theory.formatChordName(activeChordRoot(), activeChordId(), lang()) }}</span>
+        <span class="highlight-chord">{{ theory.formatChordName(activeChordRoot(), activeChordId(), lang(), activeChordBass()) }}</span>
         <span class="roman-pill active-roman">{{ activeChordRoman() }}</span>
       </h2>
       <button type="button" class="btn-accent btn-warm" (click)="playChord.emit()">{{ i18n.t('theory.arpeggiate') }}</button>
@@ -66,6 +66,18 @@
           }
         </select>
       </div>
+
+      <div class="field">
+        <label>{{ i18n.t('theory.slashBass') }}</label>
+        <select [value]="getActiveBassIndex()" (change)="onChordBassSelect($event)">
+          <option [value]="-1" [selected]="getActiveBassIndex() === -1">{{ i18n.t('theory.noSlash') }}</option>
+          @for (r of theory.roots; track $index) {
+            @if (r.pitchClass !== activeChordRoot().pitchClass) {
+              <option [value]="$index" [selected]="$index === getActiveBassIndex()">{{ getBassOptionLabel(r) }}</option>
+            }
+          }
+        </select>
+      </div>
     </div>
 
     <div class="notes-strip">
@@ -73,6 +85,55 @@
         <div class="note-pill chord-pill" [attr.data-role]="theory.getHarmonicRole(currentChord().intervalLabels[$index])">
           <span class="pill-note">{{ theory.formatNote(note, lang()) }}</span>
           <span class="pill-int">{{ theory.formatInterval(currentChord().intervalLabels[$index]) }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- Propositions harmoniques : Enrichissements, Substitutions & Accords suivants -->
+    <div class="chord-ideas-block">
+      <button type="button" class="ideas-toggle" (click)="showSuggestions.set(!showSuggestions())">
+        <span>{{ i18n.t('ideas.title') }}</span>
+        <span class="ideas-chevron">{{ showSuggestions() ? '▾' : '▸' }}</span>
+      </button>
+
+      @if (showSuggestions()) {
+        @let s = suggestions();
+        <div class="ideas-rows">
+          <div class="idea-row">
+            <span class="idea-cat enrich">{{ i18n.t('ideas.enrich') }}</span>
+            <div class="idea-chips">
+              @for (item of s.enrichments; track item.root.pitchClass + ':' + item.chordId) {
+                <button type="button" class="idea-chip" (click)="pickSuggestion(item)" [title]="item.reason">
+                  <strong>{{ theory.formatChordName(item.root, item.chordId, lang()) }}</strong>
+                  <span class="idea-reason">{{ item.reason }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="idea-row">
+            <span class="idea-cat sub">{{ i18n.t('ideas.subs') }}</span>
+            <div class="idea-chips">
+              @for (item of s.substitutions; track item.root.pitchClass + ':' + item.chordId) {
+                <button type="button" class="idea-chip" (click)="pickSuggestion(item)" [title]="item.reason">
+                  <strong>{{ theory.formatChordName(item.root, item.chordId, lang()) }}</strong>
+                  <span class="idea-reason">{{ item.reason }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="idea-row">
+            <span class="idea-cat next">{{ i18n.t('ideas.next') }}</span>
+            <div class="idea-chips">
+              @for (item of s.nextChords; track item.root.pitchClass + ':' + item.chordId) {
+                <button type="button" class="idea-chip" (click)="pickSuggestion(item)" [title]="item.reason">
+                  <strong>{{ theory.formatChordName(item.root, item.chordId, lang()) }}</strong>
+                  <span class="idea-reason">{{ item.reason }}</span>
+                </button>
+              }
+            </div>
+          </div>
         </div>
       }
     </div>

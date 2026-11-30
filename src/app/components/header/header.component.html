@@ -27,6 +27,7 @@
   <div class="controls-right">
     <div class="toggle-group" [title]="i18n.t('header.instrumentTitle')">
       <button type="button" [class.active]="instrumentMode() === 'guitar'" (click)="instrumentModeChange.emit('guitar')">{{ i18n.t('header.guitar') }}</button>
+      <button type="button" [class.active]="instrumentMode() === 'bass'" (click)="instrumentModeChange.emit('bass')">{{ i18n.t('header.bass') }}</button>
       <button type="button" [class.active]="instrumentMode() === 'piano'" (click)="instrumentModeChange.emit('piano')">{{ i18n.t('header.piano') }}</button>
     </div>
 
@@ -40,7 +41,17 @@
       <button type="button" [class.active]="displayMode() === 'INTERVALS'" (click)="displayModeChange.emit('INTERVALS')">{{ i18n.t('header.intervals') }}</button>
     </div>
 
-    @if (instrumentMode() === 'guitar') {
+    @if (instrumentMode() !== 'piano') {
+      <div class="toggle-group" [title]="i18n.t('header.stringsCountTip')">
+        @if (instrumentMode() === 'bass') {
+          <button type="button" [class.active]="!extendedStrings()" (click)="extendedStringsChange.emit(false)">4{{ i18n.t('header.stringsShort') }}</button>
+          <button type="button" [class.active]="extendedStrings()" (click)="extendedStringsChange.emit(true)">5{{ i18n.t('header.stringsShort') }}</button>
+        } @else {
+          <button type="button" [class.active]="!extendedStrings()" (click)="extendedStringsChange.emit(false)">6{{ i18n.t('header.stringsShort') }}</button>
+          <button type="button" [class.active]="extendedStrings()" (click)="extendedStringsChange.emit(true)">7{{ i18n.t('header.stringsShort') }}</button>
+        }
+      </div>
+
       <select class="tuning-select" [value]="selectedTuningId()" (change)="onTuningSelect($event)" [attr.aria-label]="i18n.t('header.tuningAria')">
         @for (t of tunings(); track t.id) {
           <option [value]="t.id" [selected]="t.id === selectedTuningId()">{{ t.name }}</option>

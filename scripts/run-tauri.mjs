@@ -94,6 +94,7 @@ function runWindowsTauriFromWsl() {
   const tmpConfigInRepo = path.join(PROJECT_ROOT, 'src-tauri', '.tauri.override.tmp.json');
   fs.writeFileSync(tmpConfigInRepo, JSON.stringify(overrideConfig, null, 2), 'utf8');
 
+  let exitCode = 1;
   try {
     const winRoot = wslToWindowsPath(PROJECT_ROOT);
     const winCfg = wslToWindowsPath(tmpConfigInRepo);
@@ -109,10 +110,11 @@ function runWindowsTauriFromWsl() {
     const psRes = spawnSync('powershell.exe', ['-NoProfile', '-Command', psScript], {
       stdio: 'inherit'
     });
-    process.exit(psRes.status ?? 1);
+    exitCode = psRes.status ?? 1;
   } finally {
     fs.rmSync(tmpConfigInRepo, { force: true });
   }
+  process.exit(exitCode);
 }
 
 function runNativeTauri() {

@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { SongMeasure } from '../models/music.models';
+import { ChordAlternative, SongMeasure } from '../models/music.models';
 import { UiLang } from './i18n.service';
 import {
   CREMA_LABELS,
@@ -510,10 +510,47 @@ export class AudioAnalysisService {
       halfPath[s] = backptr[s][halfPath[s + 1]];
     }
 
-    // Decide 1 chord per bar or 2 clean half-bar entries (beats: 2 each)
+    // Decide 1 chord per bar or 2 clean half-bar entries (beats: 2 each) + Top-3 CREMA alternatives
+    const extractTopAlternatives = (scores: Float32Array, chosenSymbol: string): ChordAlternative[] => {
+      // Softmax over log-scores to obtain calibrated relative probabilities
+      let maxS = -Infinity;
+      for (let k = 0; k < numValid; k++) {
+        if (scores[k] > maxS) maxS = scores[k];
+      }
+      const probs = new Float32Array(numValid);
+      let sumP = 0;
+      for (let k = 0; k < numValid; k++) {
+        const p = Math.exp(Math.max(-20, scores[k] - maxS));
+        probs[k] = p;
+        sumP += p;
+      }
+      const invSum = sumP > 0 ? 1 / sumP : 1;
+
+      const bySymbol = new Map<string, number>();
+      for (let k = 0; k < numValid; k++) {
+        const sym = this.formatCremaChord(validClassIndices[k], preferFlats);
+        bySymbol.set(sym, (bySymbol.get(sym) ?? 0) + probs[k] * invSum);
+      }
+
+      const ranked = Array.from(bySymbol.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([chord, prob]) => ({
+          chord,
+          confidence: Math.max(1, Math.round(prob * 100))
+        }));
+
+      if (!ranked.some(r => r.chord === chosenSymbol)) {
+        const chosenProb = bySymbol.get(chosenSymbol) ?? 0.05;
+        ranked.unshift({ chord: chosenSymbol, confidence: Math.max(1, Math.round(chosenProb * 100)) });
+        if (ranked.length > 3) ranked.pop();
+      }
+      return ranked;
+    };
+
     interface BarChordPlan {
       primaryIdx: number;
-      chords: { symbol: string; beats: number; startSec: number; endSec: number }[];
+      chords: { symbol: string; beats: number; startSec: number; endSec: number; alternatives: ChordAlternative[] }[];
     }
 
     const measureChordIdx = new Int16Array(measureCount);
@@ -527,14 +564,16 @@ export class AudioAnalysisService {
       const k2 = halfPath[m * 2 + 1];
 
       if (k1 === k2) {
+        const sym = this.formatCremaChord(validClassIndices[k1], preferFlats);
         measureChordIdx[m] = k1;
         barPlans.push({
           primaryIdx: k1,
           chords: [{
-            symbol: this.formatCremaChord(validClassIndices[k1], preferFlats),
+            symbol: sym,
             beats: beatsPerMeasure,
             startSec: bar.startSec,
-            endSec: bar.endSec
+            endSec: bar.endSec,
+            alternatives: extractTopAlternatives(fullScores[m], sym)
           }]
         });
         continue;
@@ -556,19 +595,33 @@ export class AudioAnalysisService {
         barPlans.push({
           primaryIdx: k1,
           chords: [
-            { symbol: sym1, beats: halfBeats, startSec: bar.startSec, endSec: bar.midSec },
-            { symbol: sym2, beats: remBeats, startSec: bar.midSec, endSec: bar.endSec }
+            {
+              symbol: sym1,
+              beats: halfBeats,
+              startSec: bar.startSec,
+              endSec: bar.midSec,
+              alternatives: extractTopAlternatives(halfScores[m * 2], sym1)
+            },
+            {
+              symbol: sym2,
+              beats: remBeats,
+              startSec: bar.midSec,
+              endSec: bar.endSec,
+              alternatives: extractTopAlternatives(halfScores[m * 2 + 1], sym2)
+            }
           ]
         });
       } else {
+        const sym = this.formatCremaChord(validClassIndices[bestFull], preferFlats);
         measureChordIdx[m] = bestFull;
         barPlans.push({
           primaryIdx: bestFull,
           chords: [{
-            symbol: this.formatCremaChord(validClassIndices[bestFull], preferFlats),
+            symbol: sym,
             beats: beatsPerMeasure,
             startSec: bar.startSec,
-            endSec: bar.endSec
+            endSec: bar.endSec,
+            alternatives: extractTopAlternatives(fScores, sym)
           }]
         });
       }
@@ -608,6 +661,7 @@ export class AudioAnalysisService {
           beats: entry.beats,
           startSec: Math.round(entry.startSec * 1000) / 1000,
           endSec: Math.round(entry.endSec * 1000) / 1000,
+          alternatives: entry.alternatives,
           ...(isFirstOverall ? { keyRoot: detectedKey.keyRoot, keyScaleId: detectedKey.scaleId } : {}),
           ...(sub === 0 && section ? { section } : {})
         });
@@ -1220,11 +1274,13 @@ export class AudioAnalysisService {
     const rootName = (preferFlats ? FLAT_ROOTS : SHARP_ROOTS)[info.rootPc];
     switch (info.quality) {
       case 'maj':
-      case 'maj6':
         return rootName;
+      case 'maj6':
+        return `${rootName}6`;
       case 'min':
-      case 'min6':
         return `${rootName}m`;
+      case 'min6':
+        return `${rootName}m6`;
       case '7':
         return `${rootName}7`;
       case 'maj7':

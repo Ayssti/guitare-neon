@@ -12,6 +12,7 @@ export class HeaderComponent {
   readonly lang = input<NotationLang>('FR');
   readonly displayMode = input<DisplayMode>('NOTES');
   readonly instrumentMode = input<InstrumentMode>('guitar');
+  readonly extendedStrings = input<boolean>(false);
   readonly tunings = input<TuningDefinition[]>([]);
   readonly selectedTuningId = input<string>('standard');
   readonly leftHanded = input<boolean>(false);
@@ -21,6 +22,7 @@ export class HeaderComponent {
   readonly langChange = output<NotationLang>();
   readonly displayModeChange = output<DisplayMode>();
   readonly instrumentModeChange = output<InstrumentMode>();
+  readonly extendedStringsChange = output<boolean>();
   readonly tuningChange = output<string>();
   readonly leftHandedChange = output<boolean>();
   readonly themeChange = output<'solarized' | 'rosewood'>();

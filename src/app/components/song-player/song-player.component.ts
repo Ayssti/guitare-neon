@@ -15,6 +15,7 @@ export interface ActiveSongState {
   scaleId: string;
   chordRoot: NoteIdentity;
   chordId: string;
+  chordBass?: NoteIdentity | null;
   capoFret?: number;
   previewChord?: { root: NoteIdentity; chordId: string } | null;
 }
@@ -323,12 +324,16 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
       const rawChordRoot = parsedChord ? parsedChord.root : rawKeyRoot;
       const chordRoot = displayShift ? this.theory.transposeNote(rawChordRoot, displayShift) : rawChordRoot;
       const chordId = parsedChord ? parsedChord.chordId : 'maj';
+      const chordBass = parsedChord?.bass
+        ? (displayShift ? this.theory.transposeNote(parsedChord.bass, displayShift) : parsedChord.bass)
+        : null;
 
       this.stateSync.emit({
         keyRoot,
         scaleId,
         chordRoot,
         chordId,
+        chordBass,
         capoFret: capo,
         previewChord: preview
       });
@@ -1480,12 +1485,14 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     const parsedChord = this.theory.parseChordSymbol(measure.chord);
     const chordRoot = parsedChord ? parsedChord.root : keyRoot;
     const chordId = parsedChord ? parsedChord.chordId : 'maj';
+    const chordBass = parsedChord?.bass ?? null;
 
     this.stateSync.emit({
       keyRoot,
       scaleId: ctx.scaleId,
       chordRoot,
-      chordId
+      chordId,
+      chordBass
     });
 
     if (playAudio) {
@@ -1505,7 +1512,15 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     const effective = shift ? this.theory.transposeChordSymbol(rawChord, shift) : rawChord;
     const parsed = this.theory.parseChordSymbol(effective);
     if (!parsed) return { rootLabel: effective, qualityLabel: '', separator: '' };
-    return this.theory.formatChordParts(parsed.root, parsed.chordId, this.lang());
+    return this.theory.formatChordParts(parsed.root, parsed.chordId, this.lang(), parsed.bass);
+  }
+
+  applyMeasureAlternative(measure: SongMeasure, chord: string, index: number): void {
+    measure.chord = chord;
+    this.saveChanges();
+    if (this.currentMeasureIdx() === index) {
+      this.emitMeasureState(index, false);
+    }
   }
 
   getMeasureRoman(index: number): string {

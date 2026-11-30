@@ -9,7 +9,8 @@ import {
   PianoVoicing,
   ScaleDefinition,
   TuningDefinition,
-  VoicingCategory
+  VoicingCategory,
+  VoicingDifficulty
 } from '../models/music.models';
 import { UiLang } from './i18n.service';
 
@@ -160,7 +161,15 @@ export const CHORDS: ChordDefinition[] = [
   { id: 'dim7', symbol: 'dim7', nameFr: 'Diminué 7', nameEn: 'Diminished 7', intervals: [0, 3, 6, 9], degreeOffsets: [0, 2, 4, 6], intervalLabels: ['R', 'b3', 'b5', 'bb7'] },
   { id: 'mMaj7', symbol: 'mMaj7', nameFr: 'Mineur Maj7', nameEn: 'Minor Maj7', intervals: [0, 3, 7, 11], degreeOffsets: [0, 2, 4, 6], intervalLabels: ['R', 'b3', '5', '7'] },
   { id: 'add9', symbol: 'add9', nameFr: 'Add9', nameEn: 'Add9', intervals: [0, 4, 7, 2], degreeOffsets: [0, 2, 4, 1], intervalLabels: ['R', '3', '5', '9'] },
-  { id: '9', symbol: '9', nameFr: 'Dominante 9', nameEn: 'Dominant 9', intervals: [0, 4, 7, 10, 2], degreeOffsets: [0, 2, 4, 6, 1], intervalLabels: ['R', '3', '5', 'b7', '9'] }
+  { id: '6', symbol: '6', nameFr: 'Majeur 6', nameEn: 'Major 6', intervals: [0, 4, 7, 9], degreeOffsets: [0, 2, 4, 5], intervalLabels: ['R', '3', '5', '6'] },
+  { id: 'm6', symbol: 'm6', nameFr: 'Mineur 6', nameEn: 'Minor 6', intervals: [0, 3, 7, 9], degreeOffsets: [0, 2, 4, 5], intervalLabels: ['R', 'b3', '5', '6'] },
+  { id: '7sus4', symbol: '7sus4', nameFr: '7 Sus4', nameEn: '7 Sus4', intervals: [0, 5, 7, 10], degreeOffsets: [0, 3, 4, 6], intervalLabels: ['R', '4', '5', 'b7'] },
+  { id: '9', symbol: '9', nameFr: 'Dominante 9', nameEn: 'Dominant 9', intervals: [0, 4, 7, 10, 2], degreeOffsets: [0, 2, 4, 6, 1], intervalLabels: ['R', '3', '5', 'b7', '9'] },
+  { id: 'maj9', symbol: 'maj9', nameFr: 'Majeur 9', nameEn: 'Major 9', intervals: [0, 4, 7, 11, 2], degreeOffsets: [0, 2, 4, 6, 1], intervalLabels: ['R', '3', '5', '7', '9'] },
+  { id: 'm9', symbol: 'm9', nameFr: 'Mineur 9', nameEn: 'Minor 9', intervals: [0, 3, 7, 10, 2], degreeOffsets: [0, 2, 4, 6, 1], intervalLabels: ['R', 'b3', '5', 'b7', '9'] },
+  { id: '7#9', symbol: '7♯9', nameFr: '7♯9 (Hendrix)', nameEn: '7♯9 (Hendrix)', intervals: [0, 4, 7, 10, 3], degreeOffsets: [0, 2, 4, 6, 1], intervalLabels: ['R', '3', '5', 'b7', '#9'] },
+  { id: '7b9', symbol: '7♭9', nameFr: 'Dominante 7♭9', nameEn: 'Dominant 7♭9', intervals: [0, 4, 7, 10, 1], degreeOffsets: [0, 2, 4, 6, 1], intervalLabels: ['R', '3', '5', 'b7', 'b9'] },
+  { id: '13', symbol: '13', nameFr: 'Dominante 13', nameEn: 'Dominant 13', intervals: [0, 4, 7, 10, 9], degreeOffsets: [0, 2, 4, 6, 5], intervalLabels: ['R', '3', '5', 'b7', '13'] }
 ];
 
 export const TUNINGS: TuningDefinition[] = [
@@ -168,6 +177,25 @@ export const TUNINGS: TuningDefinition[] = [
   { id: 'drop_d', name: 'Drop D (D A D G B E)', midiNotes: [38, 45, 50, 55, 59, 64] },
   { id: 'eb_standard', name: 'E♭ Standard (E♭ A♭ D♭ G♭ B♭ E♭)', midiNotes: [39, 44, 49, 54, 58, 63] },
   { id: 'dadgad', name: 'DADGAD (D A D G A D)', midiNotes: [38, 45, 50, 55, 57, 62] }
+];
+
+export const GUITAR_7_TUNINGS: TuningDefinition[] = [
+  { id: 'standard_7', name: 'Standard 7 (B E A D G B E)', midiNotes: [35, 40, 45, 50, 55, 59, 64] },
+  { id: 'drop_a_7', name: 'Drop A 7 (A E A D G B E)', midiNotes: [33, 40, 45, 50, 55, 59, 64] },
+  { id: 'bb_standard_7', name: 'B♭ Standard 7 (B♭ E♭ A♭ D♭ G♭ B♭ E♭)', midiNotes: [34, 39, 44, 49, 54, 58, 63] }
+];
+
+export const BASS_4_TUNINGS: TuningDefinition[] = [
+  { id: 'bass_standard_4', name: 'Standard 4 (E A D G)', midiNotes: [28, 33, 38, 43] },
+  { id: 'bass_drop_d_4', name: 'Drop D 4 (D A D G)', midiNotes: [26, 33, 38, 43] },
+  { id: 'bass_eb_4', name: 'E♭ Standard 4 (E♭ A♭ D♭ G♭)', midiNotes: [27, 32, 37, 42] },
+  { id: 'bass_d_4', name: 'D Standard 4 (D G C F)', midiNotes: [26, 31, 36, 41] }
+];
+
+export const BASS_5_TUNINGS: TuningDefinition[] = [
+  { id: 'bass_standard_5', name: 'Standard 5 (B E A D G)', midiNotes: [23, 28, 33, 38, 43] },
+  { id: 'bass_drop_a_5', name: 'Drop A 5 (A E A D G)', midiNotes: [21, 28, 33, 38, 43] },
+  { id: 'bass_tenor_5', name: 'High-C 5 (E A D G C)', midiNotes: [28, 33, 38, 43, 48] }
 ];
 
 export interface ReverseChordMatch {
@@ -753,7 +781,18 @@ export class MusicTheoryService {
   readonly scales = SCALES;
   readonly chords = CHORDS;
   readonly tunings = TUNINGS;
+  readonly guitar7Tunings = GUITAR_7_TUNINGS;
+  readonly bass4Tunings = BASS_4_TUNINGS;
+  readonly bass5Tunings = BASS_5_TUNINGS;
   readonly progressions = PROGRESSION_PRESETS;
+  private readonly voicingCache = new Map<string, ChordVoicing[]>();
+
+  getTuningsForInstrument(mode: 'guitar' | 'bass', extendedStrings: boolean): TuningDefinition[] {
+    if (mode === 'bass') {
+      return extendedStrings ? this.bass5Tunings : this.bass4Tunings;
+    }
+    return extendedStrings ? this.guitar7Tunings : this.tunings;
+  }
   readonly circleMajor = CIRCLE_OF_FIFTHS_MAJOR;
   readonly circleMinor = CIRCLE_OF_FIFTHS_MINOR;
 
@@ -893,42 +932,57 @@ export class MusicTheoryService {
   }
 
   /**
-   * Parse un symbole d'accord (EN ou FR, ASCII ou Unicode, avec ou sans espace, ex: "Am7", "Fa♯ maj7", "Mi♭ aug", "Sol 7")
+   * Parse un symbole d'accord (EN ou FR, ASCII ou Unicode, avec ou sans basse slash, ex: "Am7", "D/F#", "Fa♯ maj7")
    */
-  parseChordSymbol(raw: string): { root: NoteIdentity; chordId: string } | null {
+  parseChordSymbol(raw: string): { root: NoteIdentity; chordId: string; bass: NoteIdentity | null } | null {
     const clean = raw.trim();
     if (!clean) return null;
 
-    // Match FR first (Do, Ré/Re, Mi, Fa, Sol, La, Si)
-    const frRegex = /^(Do|Ré|Re|Mi|Fa|Sol|La|Si)(#|♯|b|♭)?\s*(.*)$/i;
-    const enRegex = /^([A-G])(#|♯|b|♭)?\s*(.*)$/;
+    const parseNotePrefix = (text: string): { note: NoteIdentity; rest: string } | null => {
+      const frRegex = /^(Do|Ré|Re|Mi|Fa|Sol|La|Si)(#|♯|b|♭)?\s*(.*)$/i;
+      const enRegex = /^([A-G])(#|♯|b|♭)?\s*(.*)$/;
 
-    let letterIndex: number;
-    let accStr: string;
-    let suffix: string;
+      let letterIndex: number;
+      let accStr: string;
+      let rest: string;
 
-    const frMatch = clean.match(frRegex);
-    if (frMatch) {
-      const map: Record<string, number> = {
-        'do': 0, 'ré': 1, 're': 1, 'mi': 2, 'fa': 3, 'sol': 4, 'la': 5, 'si': 6
-      };
-      letterIndex = map[frMatch[1].toLowerCase()];
-      accStr = frMatch[2] || '';
-      suffix = (frMatch[3] || '').trim();
-    } else {
-      const enMatch = clean.match(enRegex);
-      if (!enMatch) return null;
-      letterIndex = NATURAL_LETTERS_EN.indexOf(enMatch[1]);
-      accStr = enMatch[2] || '';
-      suffix = (enMatch[3] || '').trim();
+      const frMatch = text.match(frRegex);
+      if (frMatch) {
+        const map: Record<string, number> = {
+          'do': 0, 'ré': 1, 're': 1, 'mi': 2, 'fa': 3, 'sol': 4, 'la': 5, 'si': 6
+        };
+        letterIndex = map[frMatch[1].toLowerCase()];
+        accStr = frMatch[2] || '';
+        rest = (frMatch[3] || '').trim();
+      } else {
+        const enMatch = text.match(enRegex);
+        if (!enMatch) return null;
+        letterIndex = NATURAL_LETTERS_EN.indexOf(enMatch[1]);
+        accStr = enMatch[2] || '';
+        rest = (enMatch[3] || '').trim();
+      }
+
+      const accidental = (accStr === '#' || accStr === '♯') ? 1 : (accStr === 'b' || accStr === '♭') ? -1 : 0;
+      const pitchClass = (NATURAL_PITCHES[letterIndex] + accidental + 12) % 12;
+      return { note: { letterIndex, accidental, pitchClass }, rest };
+    };
+
+    const parsedRoot = parseNotePrefix(clean);
+    if (!parsedRoot) return null;
+    const root = parsedRoot.note;
+    const suffix = parsedRoot.rest;
+
+    // Parse optional slash bass note (e.g. "D/F#", "C/E", "G/B")
+    const slashParts = suffix.split('/');
+    const baseSuffix = slashParts[0].trim();
+    let bass: NoteIdentity | null = null;
+    if (slashParts[1]) {
+      const parsedBass = parseNotePrefix(slashParts[1].trim());
+      if (parsedBass && parsedBass.note.pitchClass !== root.pitchClass) {
+        bass = parsedBass.note;
+      }
     }
 
-    const accidental = (accStr === '#' || accStr === '♯') ? 1 : (accStr === 'b' || accStr === '♭') ? -1 : 0;
-    const pitchClass = (NATURAL_PITCHES[letterIndex] + accidental + 12) % 12;
-    const root: NoteIdentity = { letterIndex, accidental, pitchClass };
-
-    // Remove slash bass for core chord lookup
-    const baseSuffix = suffix.split('/')[0].trim();
     const normalized = baseSuffix.replace(/♭/g, 'b').replace(/♯/g, '#').replace(/\s+/g, '').toLowerCase();
 
     let chordId = 'maj';
@@ -943,12 +997,20 @@ export class MusicTheoryService {
     else if (normalized === 'aug' || normalized === '+') chordId = 'aug';
     else if (normalized === 'sus2') chordId = 'sus2';
     else if (normalized === 'sus4' || normalized === 'sus') chordId = 'sus4';
+    else if (normalized === '7sus4' || normalized === '7sus') chordId = '7sus4';
     else if (normalized === '5') chordId = '5';
+    else if (normalized === '6' || normalized === 'maj6') chordId = '6';
+    else if (normalized === 'm6' || normalized === 'min6') chordId = 'm6';
     else if (normalized === 'mmaj7' || normalized === 'minmaj7') chordId = 'mMaj7';
     else if (normalized === 'add9') chordId = 'add9';
+    else if (normalized === 'maj9' || normalized === 'δ9') chordId = 'maj9';
+    else if (normalized === 'm9' || normalized === 'min9' || normalized === '-9') chordId = 'm9';
+    else if (normalized === '7#9' || normalized === '7+9') chordId = '7#9';
+    else if (normalized === '7b9' || normalized === '7-9') chordId = '7b9';
+    else if (normalized === '13') chordId = '13';
     else if (normalized === '9') chordId = '9';
 
-    return { root, chordId };
+    return { root, chordId, bass };
   }
 
   parseRootString(raw: string): NoteIdentity {
@@ -956,20 +1018,26 @@ export class MusicTheoryService {
     return parsed ? parsed.root : this.roots[0];
   }
 
-  formatChordParts(root: NoteIdentity, chordId: string, lang: NotationLang): { rootLabel: string; qualityLabel: string; separator: string } {
+  formatChordParts(
+    root: NoteIdentity,
+    chordId: string,
+    lang: NotationLang,
+    bass?: NoteIdentity | null
+  ): { rootLabel: string; qualityLabel: string; separator: string } {
     const chord = this.getChordById(chordId);
     const rootLabel = this.formatNote(root, lang);
-    const qualityLabel = chord.symbol;
+    const bassSuffix = bass && bass.pitchClass !== root.pitchClass ? `/${this.formatNote(bass, lang)}` : '';
+    const qualityLabel = `${chord.symbol}${bassSuffix}`;
     if (!qualityLabel) {
       return { rootLabel, qualityLabel: '', separator: '' };
     }
-    const wordSuffixes = new Set(['aug', 'dim', 'dim7', 'sus2', 'sus4', 'add9']);
-    const separator = lang === 'FR' || wordSuffixes.has(chordId) ? ' ' : '';
+    const wordSuffixes = new Set(['aug', 'dim', 'dim7', 'sus2', 'sus4', '7sus4', 'add9']);
+    const separator = chord.symbol && (lang === 'FR' || wordSuffixes.has(chordId)) ? ' ' : '';
     return { rootLabel, qualityLabel, separator };
   }
 
-  formatChordName(root: NoteIdentity, chordId: string, lang: NotationLang): string {
-    const { rootLabel, qualityLabel, separator } = this.formatChordParts(root, chordId, lang);
+  formatChordName(root: NoteIdentity, chordId: string, lang: NotationLang, bass?: NoteIdentity | null): string {
+    const { rootLabel, qualityLabel, separator } = this.formatChordParts(root, chordId, lang, bass);
     return `${rootLabel}${separator}${qualityLabel}`;
   }
 
@@ -1048,10 +1116,28 @@ export class MusicTheoryService {
    * 3. Toutes les triades sur les 4 groupes de 3 cordes (1-2-3, 2-3-4, 3-4-5, 4-5-6) × 3 renversements
    *    (et voicings Shell 3 notes pour les accords 7èmes / 9èmes)
    */
-  generateVoicings(root: NoteIdentity, chordId: string, tuning: TuningDefinition, uiLang: UiLang = 'fr'): ChordVoicing[] {
+  generateVoicings(
+    root: NoteIdentity,
+    chordId: string,
+    tuning: TuningDefinition,
+    uiLang: UiLang = 'fr',
+    bass?: NoteIdentity | null
+  ): ChordVoicing[] {
+    const activeBass = bass && bass.pitchClass !== root.pitchClass ? bass : null;
+    const cacheKey = `${root.pitchClass}:${chordId}:${tuning.id}:${uiLang}:${activeBass ? `${activeBass.pitchClass}:${activeBass.letterIndex}:${activeBass.accidental}` : 'none'}`;
+    const cached = this.voicingCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const numStrings = tuning.midiNotes.length;
+    const lastString = numStrings - 1;
+    const emptyFrets = (): (number | null)[] => Array.from({ length: numStrings }, () => null);
+
     const chordDef = this.getChordById(chordId);
     const chordPcs = chordDef.intervals.map(i => (root.pitchClass + i) % 12);
     const chordPitchSet = new Set(chordPcs);
+    const allowedPitchSet = new Set(activeBass ? [...chordPcs, activeBass.pitchClass] : chordPcs);
     const requiredPcs = this.getRequiredPitchClasses(root.pitchClass, chordDef);
     const isFr = uiLang === 'fr';
 
@@ -1062,9 +1148,16 @@ export class MusicTheoryService {
       frets: (number | null)[],
       name: string,
       category: VoicingCategory,
-      opts: { allowGap?: boolean; checkRequired?: boolean; maxSpan?: number; maxOpenFret?: number } = {}
+      opts: {
+        allowGap?: boolean;
+        checkRequired?: boolean;
+        maxSpan?: number;
+        maxOpenFret?: number;
+        allowSlashBass?: boolean;
+        forceDifficulty?: VoicingDifficulty;
+      } = {}
     ): boolean => {
-      const sig = frets.join(',');
+      const sig = `${category}:${frets.join(',')}`;
       if (seen.has(sig)) return false;
 
       const playedIndices = frets.map((f, s) => (f !== null ? s : -1)).filter(s => s >= 0);
@@ -1086,15 +1179,16 @@ export class MusicTheoryService {
       const maxSpan = opts.maxSpan ?? 4;
 
       if (fretted.length > 0 && maxFret - minFret > maxSpan) return false;
-      if (hasOpen && maxFret > (opts.maxOpenFret ?? 4)) return false;
+      if (hasOpen && fretted.length > 0 && maxFret > (opts.maxOpenFret ?? 4)) return false;
 
       const { fingers, barreFret } = this.estimateFingers(frets);
       if (fingers > 4) return false;
 
+      const pitchSetToCheck = opts.allowSlashBass ? allowedPitchSet : chordPitchSet;
       const presentPcs = new Set<number>();
       for (const s of playedIndices) {
         const pc = (tuning.midiNotes[s] + frets[s]!) % 12;
-        if (!chordPitchSet.has(pc)) return false;
+        if (!pitchSetToCheck.has(pc)) return false;
         presentPcs.add(pc);
       }
 
@@ -1102,11 +1196,27 @@ export class MusicTheoryService {
         if (requiredPcs.some(pc => !presentPcs.has(pc))) return false;
       }
 
+      const span = fretted.length > 1 ? maxFret - minFret : 0;
+      const isExtended = chordPcs.length >= 4 && chordId !== 'add9';
+      let difficulty: VoicingDifficulty;
+      if (opts.forceDifficulty) {
+        difficulty = opts.forceDifficulty;
+      } else if (barreFret !== null) {
+        difficulty = 'barre';
+      } else if ((hasOpen || (fingers <= 3 && span <= 3)) && !isExtended) {
+        difficulty = 'easy';
+      } else if (isExtended || category === 'triad' || category === 'shell') {
+        difficulty = hasOpen && fingers <= 3 ? 'easy' : 'jazz';
+      } else {
+        difficulty = fingers <= 3 && span <= 3 ? 'easy' : 'barre';
+      }
+
       const baseFret = (hasOpen && maxFret <= 4) || maxFret <= 4 ? 1 : minFret;
       seen.add(sig);
       voicings.push({
         name,
         category,
+        difficulty,
         frets,
         baseFret,
         ...(barreFret !== null ? { barres: [barreFret] } : {})
@@ -1123,8 +1233,9 @@ export class MusicTheoryService {
       allowOpen: boolean,
       requireOpen: boolean
     ): (number | null)[] | null => {
+      if (bassString >= lastString - 1) return null;
       const perStringOptions: number[][] = [];
-      for (let s = bassString + 1; s < 6; s++) {
+      for (let s = bassString + 1; s < numStrings; s++) {
         const openMidi = tuning.midiNotes[s];
         const opts: number[] = [];
         if (allowOpen && chordPitchSet.has(openMidi % 12)) {
@@ -1141,9 +1252,10 @@ export class MusicTheoryService {
       let bestShape: (number | null)[] | null = null;
       let bestScore = -Infinity;
 
-      // Teste jusqu'à quelle corde aiguë l'accord s'étend (toujours au moins 3 cordes, 4 si accord 4+ sons)
-      const minTopString = Math.min(5, bassString + (chordPcs.length >= 4 ? 3 : 2));
-      const working: (number | null)[] = [null, null, null, null, null, null];
+      // Teste jusqu'à quelle corde aiguë l'accord s'étend (toujours au moins 3 cordes, 4 si accord 4+ sons & assez de cordes)
+      const minSpanStrings = chordPcs.length >= 4 && numStrings - bassString >= 4 ? 3 : 2;
+      const minTopString = Math.min(lastString, bassString + minSpanStrings);
+      const working: (number | null)[] = emptyFrets();
       working[bassString] = bassFret;
 
       const dfs = (s: number, topString: number) => {
@@ -1175,7 +1287,7 @@ export class MusicTheoryService {
           if (hasFifth) score += 4;
           if (requireOpen) score += openCount * 6;
           if (barreFret !== null) score += 2;
-          if (topString === 5) score += 4; // préfère aller jusqu'à la corde 1 quand jouable
+          if (topString === lastString) score += 4; // préfère aller jusqu'à la corde 1 quand jouable
 
           if (score > bestScore) {
             bestScore = score;
@@ -1192,7 +1304,7 @@ export class MusicTheoryService {
         working[s] = null;
       };
 
-      for (let topS = 5; topS >= minTopString; topS--) {
+      for (let topS = lastString; topS >= minTopString; topS--) {
         working.fill(null);
         working[bassString] = bassFret;
         dfs(bassString + 1, topS);
@@ -1202,41 +1314,100 @@ export class MusicTheoryService {
     };
 
     const stringLabel = (s: number) => {
-      if (s === 0) return isFr ? 'Basse corde 6' : 'String 6 bass';
-      if (s === 1) return isFr ? 'Basse corde 5' : 'String 5 bass';
-      return isFr ? 'Basse corde 4' : 'String 4 bass';
+      const strNum = numStrings - s;
+      return isFr ? `Basse corde ${strNum}` : `String ${strNum} bass`;
     };
 
+    const bassCandidateStrings: number[] = [];
+    for (let s = 0; s <= Math.max(0, numStrings - 3); s++) {
+      bassCandidateStrings.push(s);
+    }
+
     // =========================================================================
-    // 1. ACCORDS OUVERTS / CORDES À VIDE
+    // 0. ACCORDS SLASH / RENVERSEMENTS À LA BASSE (ex: D/F#, C/E, C/G, Cmaj7/B)
     // =========================================================================
-    for (const bassString of [0, 1, 2]) {
+    if (activeBass) {
+      const bassName = this.formatNote(activeBass, isFr ? 'FR' : 'EN');
+      const invMatchIdx = chordPcs.indexOf(activeBass.pitchClass);
+      const invTag = invMatchIdx === 1
+        ? (isFr ? '1er renv.' : '1st inv.')
+        : invMatchIdx === 2
+          ? (isFr ? '2e renv.' : '2nd inv.')
+          : invMatchIdx === 3
+            ? (isFr ? '3e renv.' : '3rd inv.')
+            : null;
+      const prefix = invTag ? `${invTag} /${bassName}` : `Slash /${bassName}`;
+
+      for (const bassString of bassCandidateStrings) {
+        const openMidi = tuning.midiNotes[bassString];
+        let addedOnString = 0;
+        for (let f = 0; f <= 12 && addedOnString < 3; f++) {
+          if ((openMidi + f) % 12 !== activeBass.pitchClass) continue;
+          const allowOpen = f <= 4;
+          const minF = f === 0 ? 1 : Math.max(1, f - 2);
+          const maxF = f === 0 ? 4 : Math.min(15, f + 3);
+          const shape = searchBestFullShape(bassString, f, minF, maxF, allowOpen, false);
+          if (shape) {
+            const hasOpenInShape = shape.some(x => x === 0);
+            const openTag = hasOpenInShape ? (isFr ? ' · À vide' : ' · Open') : '';
+            const lbl = `${prefix}${openTag} (${stringLabel(bassString)}${f > 0 ? ` · Fr. ${f}` : ''})`;
+            if (tryAdd(shape, lbl, 'full', { maxSpan: 4, maxOpenFret: 4, allowSlashBass: true })) {
+              addedOnString++;
+            }
+          }
+          if (f >= 3 && addedOnString < 3) {
+            const bwd = searchBestFullShape(bassString, f, Math.max(1, f - 3), f, false, false);
+            if (bwd) {
+              const minFr = Math.min(...bwd.filter((x): x is number => x !== null && x > 0));
+              const lbl = `${prefix} (${stringLabel(bassString)} · Fr. ${minFr})`;
+              if (tryAdd(bwd, lbl, 'full', { maxSpan: 4, allowSlashBass: true })) {
+                addedOnString++;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 1. ACCORDS AVEC CORDES À VIDE (intégrés dans "Accords", adaptés à l'accordage actif)
+    // =========================================================================
+    for (const bassString of bassCandidateStrings) {
       const openMidi = tuning.midiNotes[bassString];
-      for (let f = 0; f <= 3; f++) {
+      for (let f = 0; f <= 4; f++) {
         if ((openMidi + f) % 12 !== root.pitchClass) continue;
         const shape = searchBestFullShape(bassString, f, 1, 4, true, true);
         if (shape) {
           const label = isFr
             ? `Ouvert · Cordes à vide (${stringLabel(bassString)})`
             : `Open · Open strings (${stringLabel(bassString)})`;
-          tryAdd(shape, label, 'open', { maxSpan: 4, maxOpenFret: 4 });
+          tryAdd(shape, label, 'full', { maxSpan: 4, maxOpenFret: 4 });
         }
       }
     }
 
-    // 1b. Variantes résonantes (position milieu avec cordes aiguës 1 ou 2 à vide)
-    for (const bassString of [0, 1]) {
+    // 1b. Variantes résonantes avec cordes à vide (adaptées à tout accordage : Standard, Drop D, DADGAD, Open G, 7c, Basse)
+    const resonantTargetBassPc = activeBass ? activeBass.pitchClass : root.pitchClass;
+    // 1b-i : Basse frettée (Fr. 4..10) + cordes aiguës à vide appartenant à l'accord
+    for (const bassString of bassCandidateStrings.slice(0, Math.min(3, bassCandidateStrings.length))) {
       const openMidi = tuning.midiNotes[bassString];
-      const highOpenInChord = [4, 5].some(s => chordPitchSet.has(tuning.midiNotes[s] % 12));
-      if (!highOpenInChord) continue;
-      for (let f = 4; f <= 9; f++) {
-        if ((openMidi + f) % 12 !== root.pitchClass) continue;
-        const frets: (number | null)[] = [null, null, null, null, null, null];
+      const upperOpenStrings: number[] = [];
+      for (let s = bassString + 1; s < numStrings; s++) {
+        if (chordPitchSet.has(tuning.midiNotes[s] % 12)) {
+          upperOpenStrings.push(s);
+        }
+      }
+      if (upperOpenStrings.length === 0) continue;
+
+      for (let f = 4; f <= 10; f++) {
+        if ((openMidi + f) % 12 !== resonantTargetBassPc) continue;
+        const frets: (number | null)[] = emptyFrets();
         frets[bassString] = f;
-        const used = new Set<number>([root.pitchClass]);
-        for (let s = bassString + 1; s < 6; s++) {
+        const used = new Set<number>([resonantTargetBassPc]);
+        for (let s = bassString + 1; s < numStrings; s++) {
           const om = tuning.midiNotes[s];
-          if (s >= 4 && chordPitchSet.has(om % 12)) {
+          const isHighOpen = s >= lastString - 1 && chordPitchSet.has(om % 12);
+          if (isHighOpen) {
             frets[s] = 0;
             used.add(om % 12);
             continue;
@@ -1252,6 +1423,9 @@ export class MusicTheoryService {
               chosen = fr;
             }
           }
+          if (chosen === null && chordPitchSet.has(om % 12)) {
+            chosen = 0;
+          }
           if (chosen !== null) {
             frets[s] = chosen;
             used.add((om + chosen) % 12);
@@ -1263,8 +1437,57 @@ export class MusicTheoryService {
           const label = isFr
             ? `Cordes à vide résonantes · Fr. ${minFr}`
             : `Resonant open strings · Fr. ${minFr}`;
-          if (tryAdd(frets, label, 'open', { maxSpan: 3, maxOpenFret: 12 })) {
+          if (tryAdd(frets, label, 'full', { maxSpan: 3, maxOpenFret: 12, allowSlashBass: !!activeBass })) {
             break;
+          }
+        }
+      }
+    }
+
+    // 1b-ii : Corde grave à vide (f = 0) + position compacte plus haut sur le manche (ex: La/Mi/Ré à vide, Drop D, DADGAD)
+    for (const bassString of bassCandidateStrings) {
+      if (tuning.midiNotes[bassString] % 12 !== resonantTargetBassPc) continue;
+      let addedDrone = 0;
+      for (let anchor = 5; anchor <= 9 && addedDrone < 2; anchor++) {
+        const frets: (number | null)[] = emptyFrets();
+        frets[bassString] = 0;
+        const used = new Set<number>([resonantTargetBassPc]);
+        let playable = true;
+
+        for (let s = bassString + 1; s < numStrings; s++) {
+          const om = tuning.midiNotes[s];
+          let chosen: number | null = null;
+          let bestLocal = -1;
+          for (let fr = anchor; fr <= anchor + 3; fr++) {
+            const pc = (om + fr) % 12;
+            if (!chordPitchSet.has(pc)) continue;
+            const sc = (requiredPcs.includes(pc) && !used.has(pc) ? 12 : used.has(pc) ? 2 : 7) - (fr - anchor);
+            if (sc > bestLocal) {
+              bestLocal = sc;
+              chosen = fr;
+            }
+          }
+          if (chosen === null && chordPitchSet.has(om % 12)) {
+            chosen = 0;
+          }
+          if (chosen !== null) {
+            frets[s] = chosen;
+            used.add((om + chosen) % 12);
+          } else {
+            playable = false;
+            break;
+          }
+        }
+
+        if (!playable) continue;
+        const fretted = frets.filter((x): x is number => x !== null && x > 0);
+        if (fretted.length >= 2) {
+          const minFr = Math.min(...fretted);
+          const label = isFr
+            ? `Basse à vide (${stringLabel(bassString)}) · Fr. ${minFr}`
+            : `Open bass (${stringLabel(bassString)}) · Fr. ${minFr}`;
+          if (tryAdd(frets, label, 'full', { maxSpan: 3, maxOpenFret: 12, allowSlashBass: !!activeBass })) {
+            addedDrone++;
           }
         }
       }
@@ -1273,36 +1496,29 @@ export class MusicTheoryService {
     // =========================================================================
     // 2. POSITIONS COMPLÈTES (CAGED / BARRÉS) + DROP 2
     // =========================================================================
-    const cagedConfigs: { bassString: number; frLabel: string; enLabel: string }[] = [
-      { bassString: 0, frLabel: 'Forme Mi (Corde 6)', enLabel: 'E-Shape (String 6)' },
-      { bassString: 1, frLabel: 'Forme La (Corde 5)', enLabel: 'A-Shape (String 5)' },
-      { bassString: 2, frLabel: 'Forme Ré (Corde 4)', enLabel: 'D-Shape (String 4)' }
-    ];
-
-    for (const cfg of cagedConfigs) {
-      const openMidi = tuning.midiNotes[cfg.bassString];
+    for (const bassString of bassCandidateStrings) {
+      const openMidi = tuning.midiNotes[bassString];
+      const strNum = numStrings - bassString;
+      const openName = this.formatPitchClassFallback(openMidi % 12, isFr ? 'FR' : 'EN');
       let added = 0;
       for (let f = 1; f <= 12 && added < 2; f++) {
         if ((openMidi + f) % 12 !== root.pitchClass) continue;
 
-        // Forme vers les frettes supérieures (E / A / D)
-        const fwd = searchBestFullShape(cfg.bassString, f, f, Math.min(15, f + 3), false, false);
+        const fwd = searchBestFullShape(bassString, f, f, Math.min(15, f + 3), false, false);
         if (fwd) {
-          const lbl = isFr ? `${cfg.frLabel} · Fr. ${f}` : `${cfg.enLabel} · Fr. ${f}`;
+          const lbl = isFr
+            ? `Position ${openName} (Corde ${strNum}) · Fr. ${f}`
+            : `${openName}-Shape (String ${strNum}) · Fr. ${f}`;
           if (tryAdd(fwd, lbl, 'full', { maxSpan: 4 })) added++;
         }
 
-        // Forme vers les frettes inférieures (C / G) si f >= 3
         if (f >= 3 && added < 2) {
-          const bwd = searchBestFullShape(cfg.bassString, f, Math.max(1, f - 3), f, false, false);
+          const bwd = searchBestFullShape(bassString, f, Math.max(1, f - 3), f, false, false);
           if (bwd) {
             const minFr = Math.min(...bwd.filter((x): x is number => x !== null && x > 0));
-            const shapeName = cfg.bassString === 0
-              ? (isFr ? 'Forme Sol (Corde 6)' : 'G-Shape (String 6)')
-              : cfg.bassString === 1
-                ? (isFr ? 'Forme Do (Corde 5)' : 'C-Shape (String 5)')
-                : (isFr ? 'Forme Ré compacte' : 'Compact D-Shape');
-            const lbl = `${shapeName} · Fr. ${minFr}`;
+            const lbl = isFr
+              ? `Position compacte (Corde ${strNum}) · Fr. ${minFr}`
+              : `Compact shape (String ${strNum}) · Fr. ${minFr}`;
             if (tryAdd(bwd, lbl, 'full', { maxSpan: 4 })) added++;
           }
         }
@@ -1310,20 +1526,36 @@ export class MusicTheoryService {
     }
 
     // 2b. Voicings Drop 2 sur 4 cordes adjacentes pour les accords 7èmes (tous les 4 sons présents)
-    if (chordPcs.length === 4) {
-      const dropSets: { strings: [number, number, number, number]; fr: string; en: string }[] = [
-        { strings: [2, 3, 4, 5], fr: 'Drop 2 (cordes 1–4)', en: 'Drop 2 (strings 1–4)' },
-        { strings: [1, 2, 3, 4], fr: 'Drop 2 (cordes 2–5)', en: 'Drop 2 (strings 2–5)' }
-      ];
+    if (chordPcs.length === 4 && numStrings >= 4) {
+      const dropSets: { strings: [number, number, number, number]; fr: string; en: string }[] = [];
+      for (let startS = numStrings - 4; startS >= Math.max(0, numStrings - 6); startS--) {
+        const hiNum = numStrings - (startS + 3);
+        const loNum = numStrings - startS;
+        dropSets.push({
+          strings: [startS, startS + 1, startS + 2, startS + 3],
+          fr: `Drop 2 (cordes ${hiNum}–${loNum})`,
+          en: `Drop 2 (strings ${hiNum}–${loNum})`
+        });
+      }
+      const dropTargetBassPc = activeBass && chordPcs.includes(activeBass.pitchClass)
+        ? activeBass.pitchClass
+        : root.pitchClass;
+      const dropInvIdx = chordPcs.indexOf(dropTargetBassPc);
+      const dropInvTag = dropInvIdx === 1
+        ? (isFr ? ' · 1er renv.' : ' · 1st inv.')
+        : dropInvIdx === 2
+          ? (isFr ? ' · 2e renv.' : ' · 2nd inv.')
+          : dropInvIdx === 3
+            ? (isFr ? ' · 3e renv.' : ' · 3rd inv.')
+            : '';
       for (const ds of dropSets) {
         const [s0, s1, s2, s3] = ds.strings;
         let foundDrop = 0;
-        for (let f0 = 1; f0 <= 10 && foundDrop < 2; f0++) {
+        for (let f0 = 0; f0 <= 12 && foundDrop < 2; f0++) {
           const pc0 = (tuning.midiNotes[s0] + f0) % 12;
-          if (pc0 !== root.pitchClass) continue;
+          if (pc0 !== dropTargetBassPc) continue;
           const m0 = tuning.midiNotes[s0] + f0;
           const others = chordPcs.filter(pc => pc !== pc0);
-          // Cherche le combo le plus compact contenant exactement les 4 sons
           let bestCombo: [number, number, number, number] | null = null;
           let bestSpan = 99;
           for (let f1 = Math.max(0, f0 - 3); f1 <= f0 + 3; f1++) {
@@ -1345,69 +1577,208 @@ export class MusicTheoryService {
             }
           }
           if (bestCombo) {
-            const frets: (number | null)[] = [null, null, null, null, null, null];
+            const frets: (number | null)[] = emptyFrets();
             frets[s0] = bestCombo[0];
             frets[s1] = bestCombo[1];
             frets[s2] = bestCombo[2];
             frets[s3] = bestCombo[3];
-            const lbl = `${isFr ? ds.fr : ds.en} · Fr. ${Math.min(...bestCombo.filter(x => x > 0))}`;
-            if (tryAdd(frets, lbl, 'full', { maxSpan: 4 })) foundDrop++;
+            const nonZeroDrop = bestCombo.filter(x => x > 0);
+            const minDropFret = nonZeroDrop.length > 0 ? Math.min(...nonZeroDrop) : 0;
+            const lbl = `${isFr ? ds.fr : ds.en}${dropInvTag} · Fr. ${minDropFret}`;
+            if (tryAdd(frets, lbl, 'full', { maxSpan: 4, allowSlashBass: dropTargetBassPc !== root.pitchClass })) foundDrop++;
           }
         }
       }
     }
 
     // =========================================================================
-    // 3. TRIADES COMPLÈTES (4 GROUPES DE 3 CORDES × 3 RENVERSEMENTS = 12 TRIADES)
-    //    + SHELL VOICINGS (3 NOTES) POUR LES ACCORDS 7ÈMES / 9ÈMES
+    // 3. SHELL CHORDS (strictement 1–3–7 / 1–7–3, ou 1–3–6 pour 6e, 1–4–♭7 pour 7sus4)
+    //    Pas de "shell" 1–3–5 sur les triades simples (elles sont dans Triades).
     // =========================================================================
-    if (chordPcs.length >= 3) {
-      // Choix théoriquement juste des 3 notes pour les voicings 3 cordes
-      let triadPcs: number[];
-      let triadPrefix: string;
-      let invNames: [string, string, string];
+    const supportsShell = chordPcs.length >= 4 && chordId !== 'add9';
+    if (supportsShell && numStrings >= 3) {
+      const shellTriples: { pcs: [number, number, number]; tag: string; revTag: string }[] = [];
 
-      if (chordPcs.length === 3) {
-        triadPcs = [chordPcs[0], chordPcs[1], chordPcs[2]];
-        triadPrefix = isFr ? 'Triade' : 'Triad';
-        invNames = isFr ? ['Fond.', '1er renv.', '2e renv.'] : ['Root pos.', '1st inv.', '2nd inv.'];
-      } else if (chordId === 'm7b5' || chordId === 'dim7') {
-        // Pour demi-diminué / diminué 7 : R + b5 + 7 (ou b3 + b5 + 7) pour garder la couleur altérée
-        triadPcs = [chordPcs[0], chordPcs[2], chordPcs[3]];
-        triadPrefix = isFr ? 'Shell (R–♭5–7)' : 'Shell (R–♭5–7)';
-        invNames = isFr ? ['Basse R', 'Basse ♭5', 'Basse 7'] : ['Root bass', '♭5 bass', '7th bass'];
-      } else if (chordId === 'add9') {
-        triadPcs = [chordPcs[0], chordPcs[1], chordPcs[3]]; // R, 3, 9
-        triadPrefix = isFr ? 'Triade add9 (R–3–9)' : 'Add9 triad (R–3–9)';
-        invNames = isFr ? ['Basse R', 'Basse 3', 'Basse 9'] : ['Root bass', '3rd bass', '9th bass'];
-      } else if (chordId === '9') {
-        triadPcs = [chordPcs[1], chordPcs[3], chordPcs[4]]; // Voicing rootless 3–♭7–9 très utilisé à la guitare
-        triadPrefix = isFr ? 'Shell 9 (3–♭7–9)' : '9th Shell (3–♭7–9)';
-        invNames = isFr ? ['Basse 3', 'Basse ♭7', 'Basse 9'] : ['3rd bass', '♭7 bass', '9th bass'];
+      const coreShell: [number, number, number] = [chordPcs[0], chordPcs[1], chordPcs[3]];
+      const isMinor3 = chordDef.intervals[1] === 3;
+      const isSus4 = chordDef.intervals[1] === 5;
+      const thirdLbl = isSus4 ? '4' : isMinor3 ? '♭3' : '3';
+      const sevIv = chordDef.intervals[3];
+      const sevLbl = chordId === '6' || chordId === 'm6'
+        ? '6'
+        : sevIv === 11
+          ? '7'
+          : sevIv === 9
+            ? '♭♭7'
+            : '♭7';
+      const coreTag = `1–${thirdLbl}–${sevLbl}`;
+      const coreRevTag = `1–${sevLbl}–${thirdLbl}`;
+
+      if (activeBass && chordPcs.includes(activeBass.pitchClass)) {
+        const bPc = activeBass.pitchClass;
+        const rest = coreShell.includes(bPc)
+          ? coreShell.filter(pc => pc !== bPc)
+          : [chordPcs[1], chordPcs[3]];
+        shellTriples.push({ pcs: [bPc, rest[0], rest[1]], tag: `${coreTag} inv.`, revTag: `${coreTag} inv.` });
       } else {
-        // maj7, 7, m7, mMaj7 -> Shell voicing classique (R, 3, 7)
-        triadPcs = [chordPcs[0], chordPcs[1], chordPcs[3]];
-        triadPrefix = isFr ? 'Shell (R–3–7)' : 'Shell (R–3–7)';
-        invNames = isFr ? ['Basse R', 'Basse 3', 'Basse 7'] : ['Root bass', '3rd bass', '7th bass'];
+        shellTriples.push({ pcs: coreShell, tag: coreTag, revTag: coreRevTag });
       }
 
-      const adjacentSets: { strings: [number, number, number]; fr: string; en: string }[] = [
-        { strings: [3, 4, 5], fr: 'cordes 1–2–3', en: 'strings 1–2–3' },
-        { strings: [2, 3, 4], fr: 'cordes 2–3–4', en: 'strings 2–3–4' },
-        { strings: [1, 2, 3], fr: 'cordes 3–4–5', en: 'strings 3–4–5' },
-        { strings: [0, 1, 2], fr: 'cordes 4–5–6', en: 'strings 4–5–6' }
-      ];
+      // Pour m7b5 / dim7 : ajoute aussi le shell coloré 1–♭5–7 en plus du 1–♭3–7 standard
+      if ((chordId === 'm7b5' || chordId === 'dim7') && !activeBass) {
+        shellTriples.push({
+          pcs: [chordPcs[0], chordPcs[2], chordPcs[3]],
+          tag: `1–♭5–${sevLbl}`,
+          revTag: `1–${sevLbl}–♭5`
+        });
+      }
+
+      // Tous les jeux de 3 cordes classiques des Shell Chords :
+      // - Skip classique (6–4–3, 5–3–2, 4–2–1…) -> formes 1–7–3 / Freddie Green
+      // - Adjacent compact (6–5–4, 5–4–3, 4–3–2, 3–2–1…) -> formes 1–3–7
+      // - Skip haut (6–5–3, 5–4–2, 4–3–1…) -> formes 1–3–7 ouvertes / étendues
+      const shellStringSets: { strings: [number, number, number]; allowGap: boolean; fr: string; en: string }[] = [];
+
+      // 1) Formes adjacentes (6–5–4, 5–4–3, 4–3–2, 3–2–1)
+      for (let s0 = 0; s0 + 2 < numStrings; s0++) {
+        const n0 = numStrings - s0;
+        const n1 = numStrings - (s0 + 1);
+        const n2 = numStrings - (s0 + 2);
+        shellStringSets.push({
+          strings: [s0, s0 + 1, s0 + 2],
+          allowGap: false,
+          fr: `cordes ${n0}–${n1}–${n2}`,
+          en: `strings ${n0}–${n1}–${n2}`
+        });
+      }
+
+      // 2) Formes à corde sautée basse (6–4–3, 5–3–2, 4–2–1) — grand classique Jazz
+      if (numStrings >= 4) {
+        for (let s0 = 0; s0 + 3 < numStrings; s0++) {
+          const n0 = numStrings - s0;
+          const n1 = numStrings - (s0 + 2);
+          const n2 = numStrings - (s0 + 3);
+          shellStringSets.push({
+            strings: [s0, s0 + 2, s0 + 3],
+            allowGap: true,
+            fr: `cordes ${n0}–${n1}–${n2}`,
+            en: `strings ${n0}–${n1}–${n2}`
+          });
+        }
+
+        // 3) Formes à corde sautée haute (6–5–3, 5–4–2, 4–3–1)
+        for (let s0 = 0; s0 + 3 < numStrings; s0++) {
+          const n0 = numStrings - s0;
+          const n1 = numStrings - (s0 + 1);
+          const n2 = numStrings - (s0 + 3);
+          shellStringSets.push({
+            strings: [s0, s0 + 1, s0 + 3],
+            allowGap: true,
+            fr: `cordes ${n0}–${n1}–${n2}`,
+            en: `strings ${n0}–${n1}–${n2}`
+          });
+        }
+      }
+
+      for (const sh of shellTriples) {
+        const [bassPc, pcA, pcB] = sh.pcs;
+        // Teste les deux dispositions : (bass -> A -> B) et (bass -> B -> A), ex: 1–3–7 ET 1–7–3
+        const pairOrders: [number, number][] = [[pcA, pcB], [pcB, pcA]];
+
+        for (const set of shellStringSets) {
+          const [s0, s1, s2] = set.strings;
+          for (const [midPc, topPc] of pairOrders) {
+            let added = 0;
+            for (let f0 = 0; f0 <= 14 && added < 2; f0++) {
+              if ((tuning.midiNotes[s0] + f0) % 12 !== bassPc) continue;
+              const midi0 = tuning.midiNotes[s0] + f0;
+              const minSearch = f0 === 0 ? 0 : Math.max(0, f0 - 3);
+              const maxSearch = f0 === 0 ? 4 : Math.min(16, f0 + 4);
+
+              let bestPair: [number, number] | null = null;
+              let bestScore = -Infinity;
+
+              for (let f1 = minSearch; f1 <= maxSearch; f1++) {
+                const midi1 = tuning.midiNotes[s1] + f1;
+                if (midi1 % 12 !== midPc || midi1 <= midi0) continue;
+                for (let f2 = minSearch; f2 <= maxSearch; f2++) {
+                  const midi2 = tuning.midiNotes[s2] + f2;
+                  if (midi2 % 12 !== topPc || midi2 <= midi1) continue;
+
+                  const nonZero = [f0, f1, f2].filter(x => x > 0);
+                  const maxFr = nonZero.length > 0 ? Math.max(...nonZero) : 0;
+                  const minFr = nonZero.length > 0 ? Math.min(...nonZero) : 0;
+                  const span = nonZero.length > 1 ? maxFr - minFr : 0;
+                  const hasOpen = f0 === 0 || f1 === 0 || f2 === 0;
+
+                  if (span > 4) continue;
+                  if (hasOpen && maxFr > 4) continue;
+
+                  const score = (hasOpen ? 8 : 0) - span * 6 - maxFr * 0.25;
+                  if (score > bestScore) {
+                    bestScore = score;
+                    bestPair = [f1, f2];
+                  }
+                }
+              }
+
+              if (bestPair) {
+                const frets: (number | null)[] = emptyFrets();
+                frets[s0] = f0;
+                frets[s1] = bestPair[0];
+                frets[s2] = bestPair[1];
+                const nonZero = [f0, bestPair[0], bestPair[1]].filter(x => x > 0);
+                const minFr = nonZero.length > 0 ? Math.min(...nonZero) : 0;
+                const hasOpen = f0 === 0 || bestPair[0] === 0 || bestPair[1] === 0;
+                const openTag = hasOpen ? (isFr ? ' ouvert' : ' open') : '';
+                const orderTag = midPc === pcA ? sh.tag : sh.revTag;
+                const lbl = `Shell${openTag} (${orderTag} · ${isFr ? set.fr : set.en})${minFr > 0 ? ` · Fr. ${minFr}` : ''}`;
+                if (tryAdd(frets, lbl, 'shell', {
+                  allowGap: set.allowGap,
+                  checkRequired: false,
+                  maxSpan: 4,
+                  maxOpenFret: 4,
+                  allowSlashBass: !!activeBass
+                })) {
+                  added++;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. TRIADES FERMÉES (4 GROUPES DE 3 CORDES ADJACENTES × 3 RENVERSEMENTS)
+    // =========================================================================
+    if (chordPcs.length >= 3) {
+      const triadPcs: [number, number, number] = [chordPcs[0], chordPcs[1], chordPcs[2]];
+      const triadPrefix = isFr ? 'Triade' : 'Triad';
+      const invNames: [string, string, string] = isFr
+        ? ['Fond.', '1er renv.', '2e renv.']
+        : ['Root pos.', '1st inv.', '2nd inv.'];
+
+      const adjacentSets: { strings: [number, number, number]; fr: string; en: string }[] = [];
+      for (let startS = numStrings - 3; startS >= 0; startS--) {
+        const n1 = numStrings - (startS + 2);
+        const n2 = numStrings - (startS + 1);
+        const n3 = numStrings - startS;
+        adjacentSets.push({
+          strings: [startS, startS + 1, startS + 2],
+          fr: `cordes ${n1}–${n2}–${n3}`,
+          en: `strings ${n1}–${n2}–${n3}`
+        });
+      }
 
       for (const set of adjacentSets) {
         const [sA, sB, sC] = set.strings;
         const setName = isFr ? set.fr : set.en;
 
-        // Pour chaque renversement (note de basse = triadPcs[invIdx]), trouve la position fermée la plus confortable
         for (let invIdx = 0; invIdx < 3; invIdx++) {
           const bassPc = triadPcs[invIdx];
           const midPc = triadPcs[(invIdx + 1) % 3];
           const topPc = triadPcs[(invIdx + 2) % 3];
-          // Vérifie aussi l'ordre alternatif (mid/top inversés) au cas où l'accordage (ex: DADGAD) change les intervalles
           const orders: [number, number][] = [[midPc, topPc], [topPc, midPc]];
 
           let bestFrets: [number, number, number] | null = null;
@@ -1418,7 +1789,6 @@ export class MusicTheoryService {
             const midiA = tuning.midiNotes[sA] + fA;
 
             for (const [pcB, pcC] of orders) {
-              // Trouve fB (note la plus proche au-dessus de midiA dans 0..17)
               const fBCandidates: number[] = [];
               for (let fB = 0; fB <= 17; fB++) {
                 const midiB = tuning.midiNotes[sB] + fB;
@@ -1442,7 +1812,6 @@ export class MusicTheoryService {
                   if (span > 4) continue;
                   if (hasOpen && maxFr > 4) continue;
 
-                  // Privilégie la position fermée standard (ordre canonique mid/top), faible écart, et frette basse/moyenne
                   const isCanonicalOrder = pcB === midPc;
                   const score = (isCanonicalOrder ? 20 : 0) - span * 6 - maxFr * 0.6 + (hasOpen ? 2 : 0);
                   if (score > bestScore) {
@@ -1455,7 +1824,7 @@ export class MusicTheoryService {
           }
 
           if (bestFrets) {
-            const frets: (number | null)[] = [null, null, null, null, null, null];
+            const frets: (number | null)[] = emptyFrets();
             frets[sA] = bestFrets[0];
             frets[sB] = bestFrets[1];
             frets[sC] = bestFrets[2];
@@ -1464,59 +1833,27 @@ export class MusicTheoryService {
           }
         }
       }
-
-      // 3b. Pour les accords 7èmes : ajoute aussi les voicings Jazz Shell classiques avec corde sautée (6-4-3 et 5-3-2)
-      if (chordPcs.length >= 4 && chordId !== 'add9') {
-        const jazzSkipSets: { strings: [number, number, number]; fr: string; en: string }[] = [
-          { strings: [0, 2, 3], fr: 'Jazz Shell (cordes 6–4–3)', en: 'Jazz Shell (strings 6–4–3)' },
-          { strings: [1, 3, 4], fr: 'Jazz Shell (cordes 5–3–2)', en: 'Jazz Shell (strings 5–3–2)' }
-        ];
-        const shellNotes = chordId === 'm7b5' || chordId === 'dim7'
-          ? [chordPcs[0], chordPcs[2], chordPcs[3]]
-          : [chordPcs[0], chordPcs[1], chordPcs[3]];
-
-        for (const js of jazzSkipSets) {
-          const [s0, s1, s2] = js.strings;
-          for (let f0 = 1; f0 <= 10; f0++) {
-            if ((tuning.midiNotes[s0] + f0) % 12 !== shellNotes[0]) continue;
-            let bestPair: [number, number] | null = null;
-            let bestSpan = 99;
-            for (let f1 = Math.max(0, f0 - 2); f1 <= f0 + 2; f1++) {
-              const pc1 = (tuning.midiNotes[s1] + f1) % 12;
-              if (pc1 !== shellNotes[1] && pc1 !== shellNotes[2]) continue;
-              const need2 = pc1 === shellNotes[1] ? shellNotes[2] : shellNotes[1];
-              for (let f2 = Math.max(0, f0 - 2); f2 <= f0 + 2; f2++) {
-                if ((tuning.midiNotes[s2] + f2) % 12 !== need2) continue;
-                const nonZero = [f0, f1, f2].filter(x => x > 0);
-                const span = nonZero.length > 1 ? Math.max(...nonZero) - Math.min(...nonZero) : 0;
-                if (span <= 3 && span < bestSpan) {
-                  bestSpan = span;
-                  bestPair = [f1, f2];
-                }
-              }
-            }
-            if (bestPair) {
-              const frets: (number | null)[] = [null, null, null, null, null, null];
-              frets[s0] = f0;
-              frets[s1] = bestPair[0];
-              frets[s2] = bestPair[1];
-              const lbl = `${isFr ? js.fr : js.en} · Fr. ${Math.min(...[f0, bestPair[0], bestPair[1]].filter(x => x > 0))}`;
-              if (tryAdd(frets, lbl, 'triad', { allowGap: true, checkRequired: false, maxSpan: 3 })) {
-                break;
-              }
-            }
-          }
-        }
-      }
     }
 
+    if (this.voicingCache.size >= 200) {
+      const oldestKey = this.voicingCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.voicingCache.delete(oldestKey);
+      }
+    }
+    this.voicingCache.set(cacheKey, voicings);
     return voicings;
   }
 
   /**
-   * Génère des voicings piano (état fondamental, renversements, accord ouvert, shell).
+   * Génère des voicings piano (slash, état fondamental, renversements, accord ouvert 2 mains, Drop 2, Shell, Jazz Rootless A/B).
    */
-  generatePianoVoicings(root: NoteIdentity, chordId: string, uiLang: UiLang = 'fr'): PianoVoicing[] {
+  generatePianoVoicings(
+    root: NoteIdentity,
+    chordId: string,
+    uiLang: UiLang = 'fr',
+    bass?: NoteIdentity | null
+  ): PianoVoicing[] {
     const chordDef = this.getChordById(chordId);
     const isFr = uiLang === 'fr';
     const baseMidi = 48 + root.pitchClass; // C3..B3
@@ -1530,9 +1867,28 @@ export class MusicTheoryService {
       rootPos.push(note);
     });
 
-    const voicings: PianoVoicing[] = [
-      { name: isFr ? 'État fondamental' : 'Root position', midiNotes: rootPos }
-    ];
+    const voicings: PianoVoicing[] = [];
+
+    // 0. Accord Slash (MG = basse demandée, MD = accord compact)
+    const activeBass = bass && bass.pitchClass !== root.pitchClass ? bass : null;
+    if (activeBass) {
+      const bassName = this.formatNote(activeBass, isFr ? 'FR' : 'EN');
+      let bassMidi = 36 + activeBass.pitchClass; // C2..B2
+      if (bassMidi < 38) bassMidi += 12;
+      const rhNotes = rootPos.map(n => (n <= bassMidi + 4 ? n + 12 : n));
+      const all = Array.from(new Set([bassMidi, ...rhNotes])).sort((a, b) => a - b);
+      voicings.push({
+        name: isFr ? `Basse /${bassName} (MG + MD)` : `Slash /${bassName} (LH + RH)`,
+        midiNotes: all,
+        leftHandNotes: [bassMidi]
+      });
+    }
+
+    // 1. État fondamental & renversements
+    voicings.push({
+      name: isFr ? 'État fondamental' : 'Root position',
+      midiNotes: rootPos
+    });
 
     let prev = [...rootPos];
     const maxInv = Math.min(3, rootPos.length - 1);
@@ -1546,25 +1902,74 @@ export class MusicTheoryService {
       prev = next;
     }
 
+    // 2. Accord ouvert (2 mains avec séparation MG / MD)
     if (rootPos.length >= 3) {
-      const bass = baseMidi - 12 >= 36 ? baseMidi - 12 : baseMidi;
+      const bassNote = baseMidi - 12 >= 36 ? baseMidi - 12 : baseMidi;
       const upper = rootPos.map((n, i) => (i === 1 ? n + 12 : n)).sort((a, b) => a - b);
-      const spread = Array.from(new Set([bass, ...upper])).sort((a, b) => a - b);
+      const spread = Array.from(new Set([bassNote, ...upper])).sort((a, b) => a - b);
       voicings.push({
-        name: isFr ? 'Accord ouvert (2 mains)' : 'Open voicing (2 hands)',
-        midiNotes: spread
+        name: isFr ? 'Accord ouvert (MG + MD)' : 'Open voicing (LH + RH)',
+        midiNotes: spread,
+        leftHandNotes: [bassNote]
       });
     }
 
+    // 3. Drop 2 Piano (2e note la plus aiguë descendue d'une octave -> sonorité large pop/jazz)
+    if (rootPos.length >= 4) {
+      const core4 = rootPos.slice(0, 4);
+      const dropped = [core4[2] - 12, core4[0], core4[1], core4[3]].sort((a, b) => a - b);
+      const uniqueDrop = Array.from(new Set(dropped));
+      voicings.push({
+        name: isFr ? 'Drop 2 (MG + MD)' : 'Drop 2 (LH + RH)',
+        midiNotes: uniqueDrop,
+        leftHandNotes: uniqueDrop.length >= 4 ? [uniqueDrop[0], uniqueDrop[1]] : [uniqueDrop[0]]
+      });
+    }
+
+    // 4. Shell Jazz (R + 3 + 7)
     if (rootPos.length >= 4 && chordId !== 'add9') {
       const shell = chordId === 'm7b5' || chordId === 'dim7'
         ? [rootPos[0], rootPos[2], rootPos[3]]
         : [rootPos[0], rootPos[1], rootPos[3]];
       voicings.push({
         name: isFr
-          ? (chordId === 'm7b5' || chordId === 'dim7' ? 'Shell Jazz (R + ♭5 + 7)' : 'Shell Jazz (R + 3 + 7)')
-          : (chordId === 'm7b5' || chordId === 'dim7' ? 'Jazz Shell (R + ♭5 + 7)' : 'Jazz Shell (R + 3 + 7)'),
-        midiNotes: shell
+          ? (chordId === 'm7b5' || chordId === 'dim7' ? 'Shell Jazz (R–♭5–7)' : 'Shell Jazz (R–3–7)')
+          : (chordId === 'm7b5' || chordId === 'dim7' ? 'Jazz Shell (R–♭5–7)' : 'Jazz Shell (R–3–7)'),
+        midiNotes: shell,
+        leftHandNotes: [shell[0]]
+      });
+    }
+
+    // 5. Jazz Rootless Voicings Type A (3–5–7–9) & Type B (7–9–3–5)
+    const rootlessSupported = new Set(['maj7', 'm7', '7', 'maj9', 'm9', '9', '13', '7b9', '7#9']);
+    if (rootlessSupported.has(chordId)) {
+      const thirdIv = chordDef.intervals[1];
+      const fifthIv = chordId === '13' ? 9 : chordDef.intervals[2];
+      const seventhIv = chordDef.intervals[3];
+      const ninthIv = chordId === '7b9' ? 1 : chordId === '7#9' ? 3 : 2;
+
+      const buildAscending = (ivs: number[], startOctaveMidi: number): number[] => {
+        const res: number[] = [];
+        ivs.forEach((iv, idx) => {
+          let n = startOctaveMidi + ((root.pitchClass + iv) % 12);
+          if (idx === 0 && n > 62) n -= 12;
+          if (idx === 0 && n < 48) n += 12;
+          while (idx > 0 && n <= res[idx - 1]) n += 12;
+          res.push(n);
+        });
+        return res;
+      };
+
+      const typeA = buildAscending([thirdIv, fifthIv, seventhIv, ninthIv], 48);
+      const typeB = buildAscending([seventhIv, ninthIv, thirdIv, fifthIv], 48);
+
+      voicings.push({
+        name: isFr ? 'Rootless Type A (3–5–7–9)' : 'Rootless Type A (3–5–7–9)',
+        midiNotes: typeA
+      });
+      voicings.push({
+        name: isFr ? 'Rootless Type B (7–9–3–5)' : 'Rootless Type B (7–9–3–5)',
+        midiNotes: typeB
       });
     }
 
@@ -1975,6 +2380,220 @@ export class MusicTheoryService {
 
     return picked;
   }
+
+  /**
+   * Propose des enrichissements, substitutions harmoniques et enchaînements naturels
+   * ("Quel accord jouer ensuite ?") à partir de l'accord actif dans la tonalité courante.
+   */
+  getChordSuggestions(
+    activeRoot: NoteIdentity,
+    activeChordId: string,
+    keyRoot: NoteIdentity,
+    scaleId: string,
+    uiLang: UiLang = 'fr'
+  ): ChordSuggestionsBundle {
+    const isFr = uiLang === 'fr';
+    const isMinorKey = scaleId === 'natural_minor' || scaleId === 'harmonic_minor' || scaleId === 'melodic_minor' || scaleId === 'dorian' || scaleId === 'phrygian';
+    const preferFlats = keyRoot.accidental < 0 || [5, 10, 3, 8, 1].includes(keyRoot.pitchClass);
+    const makeRoot = (pc: number): NoteIdentity => {
+      const targetPc = ((pc % 12) + 12) % 12;
+      const match = this.roots.find(r => r.pitchClass === targetPc && (preferFlats ? r.accidental <= 0 : r.accidental >= 0));
+      return match ?? this.roots.find(r => r.pitchClass === targetPc) ?? this.roots[0];
+    };
+
+    const addUnique = (
+      list: ChordSuggestionItem[],
+      seen: Set<string>,
+      root: NoteIdentity,
+      chordId: string,
+      reasonFr: string,
+      reasonEn: string
+    ) => {
+      if (root.pitchClass === activeRoot.pitchClass && chordId === activeChordId) return;
+      const key = `${root.pitchClass}:${chordId}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push({
+        root,
+        chordId,
+        reason: isFr ? reasonFr : reasonEn
+      });
+    };
+
+    // 1. Enrichissements / Couleurs sur la même fondamentale
+    const enrichments: ChordSuggestionItem[] = [];
+    const seenEnrich = new Set<string>();
+    const isDom = ['7', '9', '13', '7sus4', '7#9', '7b9'].includes(activeChordId);
+    const isMin = ['min', 'm7', 'm9', 'm6', 'mMaj7'].includes(activeChordId);
+    const isDim = ['dim', 'dim7', 'm7b5'].includes(activeChordId);
+
+    if (isDom) {
+      addUnique(enrichments, seenEnrich, activeRoot, '9', 'Couleur 9e', '9th color');
+      addUnique(enrichments, seenEnrich, activeRoot, '13', 'Couleur 13e', '13th color');
+      addUnique(enrichments, seenEnrich, activeRoot, '7sus4', 'Suspension', 'Suspended');
+      addUnique(enrichments, seenEnrich, activeRoot, '7b9', 'Tension ♭9', 'Altered ♭9');
+      addUnique(enrichments, seenEnrich, activeRoot, '7#9', 'Hendrix ♯9', 'Hendrix ♯9');
+    } else if (isMin) {
+      addUnique(enrichments, seenEnrich, activeRoot, 'm7', '7e mineure', 'Minor 7th');
+      addUnique(enrichments, seenEnrich, activeRoot, 'm9', 'Couleur 9e', 'Lush 9th');
+      addUnique(enrichments, seenEnrich, activeRoot, 'm6', 'Dorien / 6e', 'Dorian 6th');
+      addUnique(enrichments, seenEnrich, activeRoot, 'mMaj7', 'Cinématique', 'Cinematic');
+      addUnique(enrichments, seenEnrich, activeRoot, 'min', 'Triade simple', 'Clean triad');
+    } else if (isDim) {
+      addUnique(enrichments, seenEnrich, activeRoot, 'm7b5', 'Demi-diminué', 'Half-dim');
+      addUnique(enrichments, seenEnrich, activeRoot, 'dim7', 'Diminué 7', 'Full dim7');
+      addUnique(enrichments, seenEnrich, activeRoot, 'dim', 'Triade dim', 'Dim triad');
+    } else {
+      addUnique(enrichments, seenEnrich, activeRoot, 'maj7', '7e majeure', 'Major 7th');
+      addUnique(enrichments, seenEnrich, activeRoot, 'add9', 'Ouvert add9', 'Open add9');
+      addUnique(enrichments, seenEnrich, activeRoot, '6', 'Couleur 6e', 'Major 6th');
+      addUnique(enrichments, seenEnrich, activeRoot, 'maj9', 'Jazz maj9', 'Jazz maj9');
+      addUnique(enrichments, seenEnrich, activeRoot, 'sus4', 'Suspension', 'Sus4 tension');
+    }
+
+    // 2. Substitutions harmoniques
+    const substitutions: ChordSuggestionItem[] = [];
+    const seenSub = new Set<string>();
+
+    if (isDom) {
+      // Substitution tritonique (ex: G7 <-> Db7)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass + 6), '7', 'Sub. tritonique', 'Tritone sub');
+      // Diminué sur la tierce (ex: G7 -> Bdim7)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass + 4), 'dim7', 'Diminué de 3ce', 'Dim7 on 3rd');
+      // Relatif ii7 avant dominante
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass + 7), 'm7', 'ii7 associé', 'Paired ii7');
+    } else if (isMin) {
+      // Relatif majeur (+3 demi-tons)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass + 3), 'maj7', 'Relatif majeur', 'Relative major');
+      // Sub médiante inférieure (-4 demi-tons)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass - 4), 'maj7', 'Sub. tonique', 'Mediant sub');
+      // Emprunt majeur parallèle
+      addUnique(substitutions, seenSub, activeRoot, 'maj', 'Majeur parallèle', 'Parallel major');
+    } else if (!isDim) {
+      // Relatif mineur (-3 demi-tons)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass - 3), 'm7', 'Relatif mineur', 'Relative minor');
+      // Médiante (+4 demi-tons)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass + 4), 'm7', 'Sub. médiante', 'Mediant sub');
+      // Emprunt mineur parallèle (ex: F -> Fm)
+      addUnique(substitutions, seenSub, activeRoot, 'min', 'Emprunt mineur', 'Modal borrow');
+    } else {
+      // Dominante 7b9 un demi-ton en dessous (ex: Bdim7 -> G7b9)
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass - 4), '7b9', 'Dom. 7♭9', 'Dom 7♭9');
+      addUnique(substitutions, seenSub, makeRoot(activeRoot.pitchClass + 3), 'm6', 'Relatif m6', 'Relative m6');
+    }
+
+    // 3. Enchaînements naturels ("Quel accord jouer ensuite ?") dans la tonalité courante
+    const nextChords: ChordSuggestionItem[] = [];
+    const seenNext = new Set<string>();
+    const semi = (activeRoot.pitchClass - keyRoot.pitchClass + 12) % 12;
+
+    // Si c'est une dominante 7e, sa résolution naturelle à la quinte descendante vient toujours en 1er
+    if (isDom) {
+      const targetPc = (activeRoot.pitchClass + 5) % 12;
+      const targetSemi = (targetPc - keyRoot.pitchClass + 12) % 12;
+      const targetIsMinor = isMinorKey
+        ? [0, 5].includes(targetSemi)
+        : [2, 4, 9].includes(targetSemi);
+      addUnique(
+        nextChords,
+        seenNext,
+        makeRoot(targetPc),
+        targetIsMinor ? 'm7' : 'maj7',
+        'Résolution V→I',
+        'V→I resolution'
+      );
+    }
+
+    const addKeyDeg = (degSemi: number, chordId: string, fr: string, en: string) => {
+      addUnique(nextChords, seenNext, makeRoot(keyRoot.pitchClass + degSemi), chordId, fr, en);
+    };
+
+    if (isMinorKey) {
+      if (semi === 0) {
+        addKeyDeg(8, 'maj7', '♭VI lumineux', 'Bright ♭VI');
+        addKeyDeg(5, 'm7', 'iv sous-dom.', 'Subdom iv');
+        addKeyDeg(10, 'maj', '♭VII rock/pop', 'Rock ♭VII');
+        addKeyDeg(7, '7', 'V7 tension', 'V7 tension');
+      } else if (semi === 5) {
+        addKeyDeg(7, '7', 'Vers V7', 'To V7');
+        addKeyDeg(10, 'maj', 'Vers ♭VII', 'To ♭VII');
+        addKeyDeg(0, 'm7', 'Retour i', 'Home i');
+        addKeyDeg(8, 'maj7', 'Vers ♭VI', 'To ♭VI');
+      } else if (semi === 7) {
+        addKeyDeg(0, 'm7', 'Résolution i', 'Resolve to i');
+        addKeyDeg(8, 'maj7', 'Cadence rompue', 'Deceptive ♭VI');
+        addKeyDeg(5, 'm7', 'Retour iv', 'Back to iv');
+      } else if (semi === 8) {
+        addKeyDeg(10, 'maj', 'Montée ♭VII', 'Step to ♭VII');
+        addKeyDeg(7, '7', 'Tension V7', 'To V7');
+        addKeyDeg(5, 'm7', 'Vers iv', 'To iv');
+        addKeyDeg(0, 'm7', 'Retour i', 'Home i');
+      } else if (semi === 10) {
+        addKeyDeg(0, 'm7', 'Résolution i', 'Resolve to i');
+        addKeyDeg(3, 'maj7', 'Relatif ♭III', 'To ♭III');
+        addKeyDeg(8, 'maj7', 'Descente ♭VI', 'Down to ♭VI');
+      } else {
+        addKeyDeg(7, '7', 'Vers V7', 'To V7');
+        addKeyDeg(0, 'm7', 'Retour i', 'Home i');
+        addKeyDeg(5, 'm7', 'Vers iv', 'To iv');
+        addKeyDeg(8, 'maj7', 'Vers ♭VI', 'To ♭VI');
+      }
+    } else {
+      if (semi === 0) {
+        addKeyDeg(5, 'maj7', 'IV ouvert', 'Subdom IV');
+        addKeyDeg(7, '7', 'V7 tension', 'Dom V7');
+        addKeyDeg(9, 'm7', 'vi relatif', 'Relative vi');
+        addKeyDeg(2, 'm7', 'ii pré-dom.', 'Pre-dom ii');
+        addKeyDeg(2, '7', 'V/V (II7)', 'Sec. dom II7');
+      } else if (semi === 2) {
+        addKeyDeg(7, '7', 'Cadence II–V', 'II–V cadence');
+        addKeyDeg(5, 'maj7', 'Vers IV', 'To IV');
+        addKeyDeg(0, 'maj7', 'Retour I', 'Home I');
+        addKeyDeg(1, '7', 'Sub. triton ♭II7', 'Tritone ♭II7');
+      } else if (semi === 4) {
+        addKeyDeg(9, 'm7', 'Quintes iii→vi', '5ths iii→vi');
+        addKeyDeg(5, 'maj7', 'Demi-ton IV', 'Half-step IV');
+        addKeyDeg(2, 'm7', 'Vers ii', 'To ii');
+      } else if (semi === 5) {
+        addKeyDeg(7, '7', 'Cadence IV–V', 'IV–V lift');
+        addKeyDeg(0, 'maj7', 'Plagale IV–I', 'Plagal IV–I');
+        addKeyDeg(5, 'min', 'Emprunt iv', 'Borrowed iv');
+        addKeyDeg(2, 'm7', 'Vers ii', 'To ii');
+      } else if (semi === 7) {
+        addKeyDeg(0, 'maj7', 'Résolution I', 'Resolve to I');
+        addKeyDeg(9, 'm7', 'Cadence rompue', 'Deceptive vi');
+        addKeyDeg(5, 'maj7', 'Retour IV', 'Back to IV');
+      } else if (semi === 9) {
+        addKeyDeg(5, 'maj7', 'Pop vi–IV', 'Pop vi–IV');
+        addKeyDeg(2, 'm7', 'Quintes vi→ii', '5ths vi→ii');
+        addKeyDeg(7, '7', 'Vers V7', 'To V7');
+        addKeyDeg(2, '7', 'V/V (II7)', 'Sec. dom II7');
+      } else {
+        addKeyDeg(0, 'maj7', 'Résolution I', 'Resolve to I');
+        addKeyDeg(7, '7', 'Vers V7', 'To V7');
+        addKeyDeg(5, 'maj7', 'Vers IV', 'To IV');
+        addKeyDeg(9, 'm7', 'Vers vi', 'To vi');
+      }
+    }
+
+    return {
+      enrichments: enrichments.slice(0, 4),
+      substitutions: substitutions.slice(0, 3),
+      nextChords: nextChords.slice(0, 4)
+    };
+  }
+}
+
+export interface ChordSuggestionItem {
+  root: NoteIdentity;
+  chordId: string;
+  reason: string;
+}
+
+export interface ChordSuggestionsBundle {
+  enrichments: ChordSuggestionItem[];
+  substitutions: ChordSuggestionItem[];
+  nextChords: ChordSuggestionItem[];
 }
 
 export interface ProgressionScaleMatch {

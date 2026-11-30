@@ -16,7 +16,18 @@ interface MiniKey {
   width: number;
   height: number;
   active: boolean;
+  isLeftHand: boolean;
   color: string;
+}
+
+interface PianoVoicingCard {
+  voicing: PianoVoicing;
+  index: number;
+  svgWidth: number;
+  whiteKeys: MiniKey[];
+  blackKeys: MiniKey[];
+  handBreakdown: { lh: string; rh: string } | null;
+  noteNames: string;
 }
 
 const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
@@ -33,16 +44,34 @@ export class PianoChordPanelComponent {
 
   readonly chordRoot = input.required<NoteIdentity>();
   readonly chordId = input<string>('maj7');
+  readonly chordBass = input<NoteIdentity | null>(null);
   readonly lang = input<NotationLang>('FR');
   readonly displayMode = input<DisplayMode>('NOTES');
   readonly voiceLeading = input<boolean>(false);
+  readonly expanded = input<boolean>(false);
 
+  readonly expandedChange = output<boolean>();
   readonly voicingSelected = output<PianoVoicing | null>();
   private lastEmittedVoicing: PianoVoicing | null = null;
 
   readonly voicings = computed<PianoVoicing[]>(() =>
-    this.theory.generatePianoVoicings(this.chordRoot(), this.chordId(), this.i18n.lang())
+    this.theory.generatePianoVoicings(this.chordRoot(), this.chordId(), this.i18n.lang(), this.chordBass())
   );
+
+  readonly inversionOptions = computed<{ idx: number; labelKey: string; bassNote: NoteIdentity }[]>(() => {
+    const chordNotes = this.theory.getChordNotes(this.chordRoot(), this.chordId());
+    const seen = new Set<number>();
+    const unique: NoteIdentity[] = [];
+    for (const n of chordNotes) {
+      if (!seen.has(n.pitchClass)) {
+        seen.add(n.pitchClass);
+        unique.push(n);
+      }
+      if (unique.length === 4) break;
+    }
+    const keys = ['diagram.invRoot', 'diagram.inv1', 'diagram.inv2', 'diagram.inv3'];
+    return unique.map((bassNote, idx) => ({ idx, labelKey: keys[idx], bassNote }));
+  });
 
   readonly selectedIndex = linkedSignal<PianoVoicing[], number>({
     source: this.voicings,
@@ -58,20 +87,28 @@ export class PianoChordPanelComponent {
     this.voicings()[this.selectedIndex()] ?? null
   );
 
-  // Mini clavier 2 octaves dynamique centré autour du voicing
-  readonly miniRange = computed<{ startMidi: number; endMidi: number }>(() => {
+  readonly activeInversionIdx = computed<number>(() => {
     const v = this.currentVoicing();
-    if (!v || v.midiNotes.length === 0) return { startMidi: 48, endMidi: 71 };
-    const minNote = Math.min(...v.midiNotes);
-    const startOctaveC = Math.floor(minNote / 12) * 12;
-    return { startMidi: startOctaveC, endMidi: startOctaveC + 23 };
+    if (!v || v.midiNotes.length === 0) return -1;
+    const lowestPc = ((Math.min(...v.midiNotes) % 12) + 12) % 12;
+    const match = this.inversionOptions().find(opt => opt.bassNote.pitchClass === lowestPc);
+    return match ? match.idx : -1;
   });
 
-  readonly miniKeys = computed<MiniKey[]>(() => {
-    const { startMidi, endMidi } = this.miniRange();
-    const activeSet = new Set(this.currentVoicing()?.midiNotes ?? []);
+  readonly displayBass = computed<NoteIdentity | null>(() => {
+    if (this.chordBass()) return this.chordBass();
+    const inv = this.activeInversionIdx();
+    if (inv > 0) {
+      return this.inversionOptions()[inv]?.bassNote ?? null;
+    }
+    return null;
+  });
+
+  readonly voicingCards = computed<PianoVoicingCard[]>(() => {
+    const list = this.voicings();
     const chordDef = this.theory.getChordById(this.chordId());
     const chordNotes = this.theory.getChordNotes(this.chordRoot(), this.chordId());
+    const lang = this.lang();
 
     const roleColors: Record<string, string> = {
       root: '#dc322f',
@@ -82,51 +119,83 @@ export class PianoChordPanelComponent {
       scale: '#268bd2'
     };
 
-    const keys: MiniKey[] = [];
-    const wW = 14;
-    const bW = 9;
-    let whiteIdx = 0;
+    const colorByPc = new Map<number, string>();
+    const labelByPc = new Map<number, string>();
+    chordNotes.forEach((n, idx) => {
+      if (!colorByPc.has(n.pitchClass)) {
+        const role = this.theory.getHarmonicRole(chordDef.intervalLabels[idx]);
+        colorByPc.set(n.pitchClass, roleColors[role] || '#2aa198');
+        labelByPc.set(n.pitchClass, this.theory.formatNote(n, lang));
+      }
+    });
 
-    for (let midi = startMidi; midi <= endMidi; midi++) {
-      const pc = midi % 12;
-      const isBlack = BLACK_PCS.has(pc);
-      const x = isBlack ? whiteIdx * wW - bW / 2 : whiteIdx * wW;
-      if (!isBlack) whiteIdx++;
+    const formatMidi = (midi: number) =>
+      labelByPc.get(((midi % 12) + 12) % 12) ?? this.theory.formatPitchClassFallback(midi % 12, lang);
 
-      const active = activeSet.has(midi);
-      const matchIdx = chordNotes.findIndex(n => n.pitchClass === pc);
-      const role = matchIdx >= 0 ? this.theory.getHarmonicRole(chordDef.intervalLabels[matchIdx]) : 'scale';
+    return list.map((voicing, index) => {
+      const notes = voicing.midiNotes;
+      const minNote = notes.length ? Math.min(...notes) : 48;
+      const maxNote = notes.length ? Math.max(...notes) : 71;
+      const startOctaveC = Math.floor(minNote / 12) * 12;
+      const needsThreeOctaves = maxNote - startOctaveC > 23;
+      const endMidi = startOctaveC + (needsThreeOctaves ? 35 : 23);
+      const svgWidth = (needsThreeOctaves ? 21 : 14) * 14;
 
-      keys.push({
-        midi,
-        isBlack,
-        x,
-        width: isBlack ? bW : wW,
-        height: isBlack ? 54 : 88,
-        active,
-        color: roleColors[role] || '#2aa198'
-      });
-    }
-    return keys;
+      const activeSet = new Set(notes);
+      const lhSet = new Set(voicing.leftHandNotes ?? []);
+      const whiteKeys: MiniKey[] = [];
+      const blackKeys: MiniKey[] = [];
+      const wW = 14;
+      const bW = 9;
+      let whiteIdx = 0;
+
+      for (let midi = startOctaveC; midi <= endMidi; midi++) {
+        const pc = ((midi % 12) + 12) % 12;
+        const isBlack = BLACK_PCS.has(pc);
+        const x = isBlack ? whiteIdx * wW - bW / 2 : whiteIdx * wW;
+        if (!isBlack) whiteIdx++;
+
+        const active = activeSet.has(midi);
+        const isLeftHand = active && lhSet.has(midi);
+        const keyObj: MiniKey = {
+          midi,
+          isBlack,
+          x,
+          width: isBlack ? bW : wW,
+          height: isBlack ? 54 : 88,
+          active,
+          isLeftHand,
+          color: isLeftHand ? '#268bd2' : (colorByPc.get(pc) ?? '#268bd2')
+        };
+        if (isBlack) blackKeys.push(keyObj);
+        else whiteKeys.push(keyObj);
+      }
+
+      let handBreakdown: { lh: string; rh: string } | null = null;
+      if (voicing.leftHandNotes && voicing.leftHandNotes.length > 0) {
+        const lhNotes = notes.filter(m => lhSet.has(m));
+        const rhNotes = notes.filter(m => !lhSet.has(m));
+        handBreakdown = {
+          lh: lhNotes.map(formatMidi).join(' · '),
+          rh: rhNotes.map(formatMidi).join(' · ')
+        };
+      }
+
+      return {
+        voicing,
+        index,
+        svgWidth,
+        whiteKeys,
+        blackKeys,
+        handBreakdown,
+        noteNames: notes.map(formatMidi).join(' · ')
+      };
+    });
   });
 
-  readonly miniWhiteKeys = computed(() => this.miniKeys().filter(k => !k.isBlack));
-  readonly miniBlackKeys = computed(() => this.miniKeys().filter(k => k.isBlack));
-
-  readonly voicingNoteNames = computed<string>(() => {
-    const v = this.currentVoicing();
-    if (!v) return '';
-    const chordNotes = this.theory.getChordNotes(this.chordRoot(), this.chordId());
-    return v.midiNotes
-      .map(midi => {
-        const pc = midi % 12;
-        const found = chordNotes.find(n => n.pitchClass === pc);
-        return found
-          ? this.theory.formatNote(found, this.lang())
-          : this.theory.formatPitchClassFallback(pc, this.lang());
-      })
-      .join(' · ');
-  });
+  readonly currentCard = computed<PianoVoicingCard | null>(() =>
+    this.voicingCards()[this.selectedIndex()] ?? null
+  );
 
   constructor() {
     effect(() => {
@@ -147,7 +216,6 @@ export class PianoChordPanelComponent {
     candidates.forEach((cand, idx) => {
       if (cand.midiNotes.length === 0) return;
       const candAvg = cand.midiNotes.reduce((a, b) => a + b, 0) / cand.midiNotes.length;
-      // Somme des déplacements minimums de chaque voix vers la note la plus proche
       let voiceMove = 0;
       for (const n of cand.midiNotes) {
         let minD = 99;
@@ -165,6 +233,37 @@ export class PianoChordPanelComponent {
     });
 
     return bestIdx;
+  }
+
+  toggleExpanded(): void {
+    this.expandedChange.emit(!this.expanded());
+  }
+
+  onInversionSelect(event: Event): void {
+    const val = Number((event.target as HTMLSelectElement).value);
+    if (val >= 0) this.selectInversion(val);
+  }
+
+  selectInversion(invIdx: number): void {
+    const list = this.voicings();
+    if (list.length === 0) return;
+    const hasLeadingSlash = !!(this.chordBass() && this.chordBass()!.pitchClass !== this.chordRoot().pitchClass);
+    const targetIdx = (hasLeadingSlash ? 1 : 0) + invIdx;
+    if (targetIdx >= 0 && targetIdx < list.length) {
+      this.selectedIndex.set(targetIdx);
+      return;
+    }
+    const opt = this.inversionOptions()[invIdx];
+    if (!opt) return;
+    const found = list.findIndex(v => v.midiNotes.length > 0 && ((Math.min(...v.midiNotes) % 12) + 12) % 12 === opt.bassNote.pitchClass);
+    if (found >= 0) this.selectedIndex.set(found);
+  }
+
+  selectAndPlayVoicing(index: number): void {
+    const list = this.voicings();
+    if (index < 0 || index >= list.length) return;
+    this.selectedIndex.set(index);
+    this.audio.playChordStrum(list[index].midiNotes, 0.02, 1.8, 'piano');
   }
 
   prevVoicing(): void {

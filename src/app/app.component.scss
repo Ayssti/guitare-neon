@@ -52,7 +52,25 @@
   align-items: stretch;
   gap: 18px;
 
+  &.diagram-expanded {
+    flex-direction: column;
+  }
+
   @media (max-width: 1080px) {
     flex-direction: column;
+  }
+}
+
+.defer-placeholder {
+  width: 100%;
+  min-height: 120px;
+  border-radius: var(--radius-md);
+  background: var(--base02);
+  border: 1px solid var(--border-color);
+  margin-bottom: 14px;
+  opacity: 0.45;
+
+  &.compact {
+    min-height: 54px;
   }
 }

@@ -18,7 +18,8 @@ import { FretboardComponent } from './components/fretboard/fretboard.component';
 import { ChordDiagramComponent } from './components/chord-diagram/chord-diagram.component';
 import { PianoKeyboardComponent } from './components/piano-keyboard/piano-keyboard.component';
 import { PianoChordPanelComponent } from './components/piano-chord-panel/piano-chord-panel.component';
-import { ActiveSongState, SongPlayerComponent } from './components/song-player/song-player.component';
+import { SongPlayerComponent } from './components/song-player/song-player.component';
+import type { ActiveSongState } from './components/song-player/song-player.component';
 import { ReverseChordBarComponent } from './components/reverse-chord-bar/reverse-chord-bar.component';
 import { CircleOfFifthsComponent } from './components/circle-of-fifths/circle-of-fifths.component';
 import { ImprovProgressionComponent } from './components/improv-progression/improv-progression.component';
@@ -54,12 +55,15 @@ export class AppComponent {
   readonly activeTab = signal<'explorer' | 'songs'>('explorer');
 
   readonly selectedTuningId = signal<string>('standard');
+  readonly guitar7Strings = signal<boolean>(false);
+  readonly bass5Strings = signal<boolean>(false);
   readonly keyRoot = signal<NoteIdentity>(this.theory.roots[0]); // Do / C
   readonly scaleId = signal<string>('major');
   readonly useSeventhChords = signal<boolean>(true);
 
   readonly activeChordRoot = signal<NoteIdentity>(this.theory.roots[0]);
   readonly activeChordId = signal<string>('maj7');
+  readonly activeChordBass = signal<NoteIdentity | null>(null);
   readonly activeVoicing = signal<ChordVoicing | null>(null);
   readonly activePianoVoicing = signal<PianoVoicing | null>(null);
   readonly activeCapoFret = signal<number>(0);
@@ -72,6 +76,7 @@ export class AppComponent {
   readonly voiceLeadingMode = signal<boolean>(false);
   readonly leftHanded = signal<boolean>(this.loadLeftHanded());
   readonly theme = signal<UiTheme>(this.loadTheme());
+  readonly diagramExpanded = signal<boolean>(this.loadDiagramExpanded());
   readonly previewChord = signal<{ root: NoteIdentity; chordId: string } | null>(null);
 
   constructor() {
@@ -94,9 +99,19 @@ export class AppComponent {
   readonly selectedGuitarFrets = signal<(number | null)[]>([null, null, null, null, null, null]);
   readonly selectedPianoMidi = signal<number[]>([]);
 
-  readonly currentTuning = computed<TuningDefinition>(() =>
-    this.theory.tunings.find(t => t.id === this.selectedTuningId()) ?? this.theory.tunings[0]
+  readonly extendedStrings = computed<boolean>(() =>
+    this.instrumentMode() === 'bass' ? this.bass5Strings() : this.guitar7Strings()
   );
+
+  readonly availableTunings = computed<TuningDefinition[]>(() => {
+    const mode = this.instrumentMode() === 'bass' ? 'bass' : 'guitar';
+    return this.theory.getTuningsForInstrument(mode, this.extendedStrings());
+  });
+
+  readonly currentTuning = computed<TuningDefinition>(() => {
+    const list = this.availableTunings();
+    return list.find(t => t.id === this.selectedTuningId()) ?? list[0];
+  });
 
   readonly reverseMidiNotes = computed<number[]>(() => {
     if (this.instrumentMode() === 'piano') {
@@ -105,7 +120,7 @@ export class AppComponent {
     const tuning = this.currentTuning();
     const out: number[] = [];
     this.selectedGuitarFrets().forEach((fret, s) => {
-      if (fret !== null) out.push(tuning.midiNotes[s] + fret);
+      if (fret !== null && s < tuning.midiNotes.length) out.push(tuning.midiNotes[s] + fret);
     });
     return out;
   });
@@ -169,9 +184,27 @@ export class AppComponent {
   onInstrumentModeChange(mode: InstrumentMode): void {
     this.instrumentMode.set(mode);
     this.audio.setInstrument(mode);
-    if (mode === 'piano') {
+    if (mode !== 'guitar') {
       this.activeCapoFret.set(0);
     }
+    if (mode !== 'piano') {
+      const list = this.availableTunings();
+      if (!list.some(t => t.id === this.selectedTuningId())) {
+        this.selectedTuningId.set(list[0].id);
+      }
+      this.selectedGuitarFrets.set(Array.from({ length: list[0].midiNotes.length }, () => null));
+    }
+  }
+
+  onExtendedStringsChange(extended: boolean): void {
+    if (this.instrumentMode() === 'bass') {
+      this.bass5Strings.set(extended);
+    } else {
+      this.guitar7Strings.set(extended);
+    }
+    const list = this.availableTunings();
+    this.selectedTuningId.set(list[0].id);
+    this.selectedGuitarFrets.set(Array.from({ length: list[0].midiNotes.length }, () => null));
   }
 
   toggleExplorerTool(tool: ExplorerTool): void {
@@ -179,6 +212,8 @@ export class AppComponent {
     this.activeTool.set(next);
     if (next !== 'improv') {
       this.guideTonesMode.set(false);
+    }
+    if (next === 'none') {
       this.previewChord.set(null);
     }
   }
@@ -192,8 +227,9 @@ export class AppComponent {
   }
 
   onGuitarFretPick(ev: { stringIdx: number; fret: number; midi: number }): void {
+    const count = this.currentTuning().midiNotes.length;
     this.selectedGuitarFrets.update(prev => {
-      const copy = [...prev];
+      const copy = Array.from({ length: count }, (_, i) => prev[i] ?? null);
       copy[ev.stringIdx] = copy[ev.stringIdx] === ev.fret ? null : ev.fret;
       return copy;
     });
@@ -206,7 +242,8 @@ export class AppComponent {
   }
 
   clearReverseNotes(): void {
-    this.selectedGuitarFrets.set([null, null, null, null, null, null]);
+    const count = this.currentTuning().midiNotes.length;
+    this.selectedGuitarFrets.set(Array.from({ length: count }, () => null));
     this.selectedPianoMidi.set([]);
   }
 
@@ -217,9 +254,10 @@ export class AppComponent {
     }
   }
 
-  onReverseApplyChord(ev: { root: NoteIdentity; chordId: string }): void {
+  onReverseApplyChord(ev: { root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }): void {
     this.activeChordRoot.set(ev.root);
     this.activeChordId.set(ev.chordId);
+    this.activeChordBass.set(ev.bass ?? null);
     this.reverseMode.set(false);
     this.playCurrentChord();
   }
@@ -243,8 +281,16 @@ export class AppComponent {
   onOpenGeneratedInPlayer(songId: string): void {
     this.pendingSongId.set(songId);
     this.guideTonesMode.set(false);
+    this.previewChord.set(null);
     this.activeTool.set('none');
     this.activeTab.set('songs');
+  }
+
+  onOpenCircleSongInPlayer(ev: { songId: string; enableVoiceLeading?: boolean }): void {
+    if (ev.enableVoiceLeading) {
+      this.voiceLeadingMode.set(true);
+    }
+    this.onOpenGeneratedInPlayer(ev.songId);
   }
 
   onKeyRootChange(root: NoteIdentity): void {
@@ -267,9 +313,10 @@ export class AppComponent {
     }
   }
 
-  onChordSelect(event: { root: NoteIdentity; chordId: string }): void {
+  onChordSelect(event: { root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }): void {
     this.activeChordRoot.set(event.root);
     this.activeChordId.set(event.chordId);
+    this.activeChordBass.set(event.bass ?? null);
   }
 
   onSongStateSync(state: ActiveSongState): void {
@@ -277,6 +324,7 @@ export class AppComponent {
     this.scaleId.set(state.scaleId);
     this.activeChordRoot.set(state.chordRoot);
     this.activeChordId.set(state.chordId);
+    this.activeChordBass.set(state.chordBass ?? null);
     this.activeCapoFret.set(state.capoFret ?? 0);
     this.previewChord.set(state.previewChord ?? null);
   }
@@ -286,17 +334,42 @@ export class AppComponent {
     this.scaleId.set(ev.scaleId);
   }
 
+  onDiagramExpandedChange(expanded: boolean): void {
+    this.diagramExpanded.set(expanded);
+    try {
+      localStorage.setItem('guitare-neon-diagram-expanded', expanded ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private loadDiagramExpanded(): boolean {
+    try {
+      return localStorage.getItem('guitare-neon-diagram-expanded') === '1';
+    } catch {
+      return false;
+    }
+  }
+
   playCurrentScale(): void {
     const scaleDef = this.theory.getScaleById(this.scaleId());
-    const baseMidi = 48 + this.keyRoot().pitchClass;
+    const octaveBase = this.instrumentMode() === 'bass' ? 36 : 48;
+    const baseMidi = octaveBase + this.keyRoot().pitchClass;
     const notes = [...scaleDef.intervals.map(i => baseMidi + i), baseMidi + 12];
     this.audio.playScaleSequence(notes, 0.25);
   }
 
   playCurrentChord(): void {
     const chordDef = this.theory.getChordById(this.activeChordId());
-    const baseMidi = 48 + this.activeChordRoot().pitchClass;
+    const octaveBase = this.instrumentMode() === 'bass' ? 36 : 48;
+    const baseMidi = octaveBase + this.activeChordRoot().pitchClass;
     const notes = chordDef.intervals.map((i, idx) => baseMidi + i + (idx > 0 && i < 3 ? 12 : 0));
+    const bass = this.activeChordBass();
+    if (bass && bass.pitchClass !== this.activeChordRoot().pitchClass) {
+      let bassMidi = octaveBase - 12 + bass.pitchClass;
+      if (bassMidi < 28) bassMidi += 12;
+      notes.unshift(bassMidi);
+    }
     this.audio.playChordStrum(notes, 0.055, 1.8);
   }
 }

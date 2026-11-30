@@ -1,115 +1,387 @@
 <section class="circle-panel">
   <div class="circle-wheel-wrap">
-    <svg viewBox="0 0 300 300" class="circle-svg" role="img" [attr.aria-label]="i18n.t('circle.title')">
+    <div class="wheel-directions">
+      <span class="dir-tag fourths">↺ {{ i18n.t('circle.dirFourths') }}</span>
+      <span class="dir-tag fifths">{{ i18n.t('circle.dirFifths') }} ↻</span>
+    </div>
+
+    <svg viewBox="0 0 340 340" class="circle-svg" role="img" [attr.aria-label]="i18n.t('circle.title')">
+      @let tl = tritoneLine();
+      @let drillFocus = isDrillFocus();
+      @let drillCur = drillFocus ? currentDrillStep() : null;
+      @let drillNxt = drillFocus ? nextDrillStep() : null;
+
+      <!-- Couche 1 : Tranches cliquables (arrière-plan) -->
       @for (s of slices; track s.index) {
         @let isAct = s.index === activeSliceIndex();
         @let isNeighbor = isNeighborSlice(s.index);
+        @let isDemoMajor = !drillFocus && highlightedSlice() === s.index && highlightedRing() === 'major';
+        @let isDemoMinor = !drillFocus && highlightedSlice() === s.index && highlightedRing() === 'minor';
+        @let isDrillCurMajor = drillCur !== null && drillCur.sliceIndex === s.index && drillCur.ring === 'major';
+        @let isDrillCurMinor = drillCur !== null && drillCur.sliceIndex === s.index && drillCur.ring === 'minor';
+        @let isDrillNxtMajor = drillNxt !== null && drillNxt.sliceIndex === s.index && drillNxt.ring === 'major' && !isDrillCurMajor;
+        @let isDrillNxtMinor = drillNxt !== null && drillNxt.sliceIndex === s.index && drillNxt.ring === 'minor' && !isDrillCurMinor;
+        @let isTritoneTarget = !drillFocus && tl !== null && tl.toIdx === s.index;
+        @let isTritoneOrigin = !drillFocus && tl !== null && tl.fromIdx === s.index;
 
-        <!-- Anneau extérieur : Majeur -->
-        <g class="slice-group" (click)="selectMajor(s.majorRoot)">
+        <g class="slice-group" (click)="onSliceClick(s, 'major')">
           <path
             [attr.d]="s.outerPath"
             class="slice-path"
-            [class.active-key]="isAct && !isMinorMode()"
-            [class.relative-key]="isAct && isMinorMode()"
-            [class.neighbor-key]="isNeighbor" />
-          <text
-            [attr.x]="s.outerLabelX"
-            [attr.y]="s.outerLabelY"
-            text-anchor="middle"
-            class="slice-text major"
-            [class.active-text]="isAct && !isMinorMode()">
-            {{ theory.formatNote(s.majorRoot, lang()) }}
-          </text>
+            [class.active-key]="!drillFocus && isAct && !isMinorMode()"
+            [class.relative-key]="!drillFocus && isAct && isMinorMode()"
+            [class.neighbor-key]="!drillFocus && isNeighbor"
+            [class.tritone-origin]="isTritoneOrigin"
+            [class.tritone-target]="isTritoneTarget"
+            [class.demo-active]="isDemoMajor"
+            [class.drill-current]="isDrillCurMajor"
+            [class.drill-next]="isDrillNxtMajor" />
         </g>
 
-        <!-- Anneau intérieur : Mineur relatif -->
-        <g class="slice-group" (click)="selectMinor(s.minorRoot)">
+        <g class="slice-group" (click)="onSliceClick(s, 'minor')">
           <path
             [attr.d]="s.innerPath"
             class="slice-path inner"
-            [class.active-key]="isAct && isMinorMode()"
-            [class.relative-key]="isAct && !isMinorMode()"
-            [class.neighbor-key]="isNeighbor" />
-          <text
-            [attr.x]="s.innerLabelX"
-            [attr.y]="s.innerLabelY"
-            text-anchor="middle"
-            class="slice-text minor"
-            [class.active-text]="isAct && isMinorMode()">
-            {{ theory.formatNote(s.minorRoot, lang()) }}m
-          </text>
+            [class.active-key]="!drillFocus && isAct && isMinorMode()"
+            [class.relative-key]="!drillFocus && isAct && !isMinorMode()"
+            [class.neighbor-key]="!drillFocus && isNeighbor"
+            [class.demo-active]="isDemoMinor"
+            [class.drill-current]="isDrillCurMinor"
+            [class.drill-next]="isDrillNxtMinor" />
         </g>
       }
 
-      <!-- Centre -->
-      <circle cx="150" cy="150" r="52" fill="var(--base03)" stroke="var(--circle-border)" stroke-width="1.5" />
-      <text x="150" y="146" text-anchor="middle" fill="#fdf6e3" font-size="14" font-weight="700">
-        {{ theory.formatNote(keyRoot(), lang()) }}
-      </text>
-      <text x="150" y="164" text-anchor="middle" fill="#93a1a1" font-size="10" font-weight="600">
-        {{ isMinorMode() ? (i18n.lang() === 'fr' ? 'Mineur' : 'Minor') : (i18n.lang() === 'fr' ? 'Majeur' : 'Major') }}
-      </text>
+      <!-- Couche 2 : Repères 180° sur le bord extérieur (sans trait traversant) -->
+      @if (!drillFocus && tl) {
+        <g class="tritone-overlay">
+          <circle [attr.cx]="tl.x1" [attr.cy]="tl.y1" r="4.5" class="tritone-dot origin" />
+          <circle [attr.cx]="tl.x2" [attr.cy]="tl.y2" r="5" class="tritone-dot" />
+        </g>
+      }
+
+      <!-- Couche 3 : Cadre lumineux de la fenêtre des 6 accords (masqué pendant l'entraînement) -->
+      @if (!drillFocus) {
+        <path [attr.d]="windowFramePath()" class="window-6-frame" />
+      }
+
+      <!-- Couche 4 : Tous les textes et armures au-dessus (toujours 100% lisibles) -->
+      @for (s of slices; track s.index) {
+        @let isAct = s.index === activeSliceIndex();
+        @let isDemoMajor = !drillFocus && highlightedSlice() === s.index && highlightedRing() === 'major';
+        @let isDemoMinor = !drillFocus && highlightedSlice() === s.index && highlightedRing() === 'minor';
+        @let isDrillCurMajor = drillCur !== null && drillCur.sliceIndex === s.index && drillCur.ring === 'major';
+        @let isDrillCurMinor = drillCur !== null && drillCur.sliceIndex === s.index && drillCur.ring === 'minor';
+        @let isDrillNxtMajor = drillNxt !== null && drillNxt.sliceIndex === s.index && drillNxt.ring === 'major' && !isDrillCurMajor;
+        @let isDrillNxtMinor = drillNxt !== null && drillNxt.sliceIndex === s.index && drillNxt.ring === 'minor' && !isDrillCurMinor;
+        @let isTritoneTarget = !drillFocus && tl !== null && tl.toIdx === s.index;
+        @let outerDeg = getOuterDegreeBadge(s.index);
+        @let innerDeg = getInnerDegreeBadge(s.index);
+
+        <text
+          [attr.x]="s.sigX"
+          [attr.y]="s.sigY"
+          text-anchor="middle"
+          class="sig-outer-text"
+          [class.active-sig]="!drillFocus && isAct">
+          {{ s.sigLabel }}
+        </text>
+
+        <text
+          [attr.x]="s.outerLabelX"
+          [attr.y]="s.outerLabelY"
+          text-anchor="middle"
+          class="slice-text major"
+          [class.active-text]="isDrillCurMajor || isDemoMajor || isTritoneTarget || (!drillFocus && isAct && !isMinorMode())"
+          [class.next-text]="isDrillNxtMajor">
+          {{ theory.formatNote(s.majorRoot, lang()) }}
+        </text>
+        @if (outerDeg) {
+          <text
+            [attr.x]="s.outerDegX"
+            [attr.y]="s.outerDegY"
+            text-anchor="middle"
+            class="slice-deg-text">
+            {{ outerDeg }}
+          </text>
+        }
+
+        <text
+          [attr.x]="s.innerLabelX"
+          [attr.y]="s.innerLabelY"
+          text-anchor="middle"
+          class="slice-text minor"
+          [class.active-text]="isDrillCurMinor || isDemoMinor || (!drillFocus && isAct && isMinorMode())"
+          [class.next-text]="isDrillNxtMinor">
+          {{ theory.formatNote(s.minorRoot, lang()) }}m
+        </text>
+        @if (innerDeg) {
+          <text
+            [attr.x]="s.innerDegX"
+            [attr.y]="s.innerDegY"
+            text-anchor="middle"
+            class="slice-deg-text minor">
+            {{ innerDeg }}
+          </text>
+        }
+      }
+
+      <!-- Couche 5 : Centre (en mode entraînement : accord à jouer + accord suivant) -->
+      <circle cx="170" cy="170" r="52" fill="var(--base03)" stroke="var(--circle-border)" stroke-width="1.6" />
+      @if (drillCur) {
+        <text x="170" y="164" text-anchor="middle" fill="#fdf6e3" font-size="15.5" font-weight="700">
+          {{ theory.formatChordName(drillCur.root, drillCur.chordId, lang()) }}
+        </text>
+        @if (drillNxt) {
+          <text x="170" y="185" text-anchor="middle" fill="var(--yellow)" font-size="11" font-weight="600">
+            → {{ theory.formatChordName(drillNxt.root, drillNxt.chordId, lang()) }}
+          </text>
+        }
+      } @else {
+        <text x="170" y="165" text-anchor="middle" fill="#fdf6e3" font-size="17" font-weight="700">
+          {{ theory.formatNote(keyRoot(), lang()) }}
+        </text>
+        <text x="170" y="185" text-anchor="middle" fill="#93a1a1" font-size="11.5" font-weight="600">
+          {{ isMinorMode() ? (i18n.lang() === 'fr' ? 'Mineur' : 'Minor') : (i18n.lang() === 'fr' ? 'Majeur' : 'Major') }}
+        </text>
+      }
     </svg>
+
+    <button
+      type="button"
+      class="tritone-toggle-pill"
+      [class.active]="tritoneOverlayPinned()"
+      (click)="toggleTritoneOverlay()">
+      ⇄ {{ i18n.t('circle.tritoneToggle') }}
+      @if (tritoneLine(); as tlBtn) {
+        <span>({{ theory.formatNote(slices[tlBtn.fromIdx].majorRoot, lang()) }} ↔ {{ theory.formatNote(slices[tlBtn.toIdx].majorRoot, lang()) }})</span>
+      }
+    </button>
   </div>
 
   <div class="circle-info">
     <div class="info-head">
-      <h3>{{ i18n.t('circle.title') }}</h3>
-      <span class="subtitle">{{ i18n.t('circle.subtitle') }}</span>
-    </div>
-
-    <div class="info-grid">
-      <div class="info-block">
-        <span class="blk-label">{{ i18n.t('circle.signature') }}</span>
-        <div class="sig-value">
-          @if (harmonyInfo().accidentals.length === 0) {
-            <span class="muted">{{ i18n.t('circle.noAccidentals') }}</span>
-          } @else {
-            <strong>{{ harmonyInfo().accidentals.length }} {{ harmonyInfo().keySignatureCount > 0 ? '♯' : '♭' }}</strong>
-            <span class="muted">({{ harmonyInfo().accidentals.join(', ') }})</span>
-          }
-        </div>
+      <div>
+        <h3>{{ i18n.t('circle.title') }}</h3>
+        <span class="subtitle">{{ i18n.t('circle.subtitle') }}</span>
       </div>
 
-      <div class="info-block">
-        <span class="blk-label">{{ i18n.t('circle.neighbors') }}</span>
-        <div class="chips-row">
-          <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().subdominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
-            IV · {{ theory.formatNote(harmonyInfo().subdominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
-          </button>
-          <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().dominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
-            V · {{ theory.formatNote(harmonyInfo().dominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
-          </button>
-          <button type="button" class="chip violet" (click)="keySelect.emit(harmonyInfo().relative)">
-            {{ i18n.t('circle.relative') }} · {{ theory.formatNote(harmonyInfo().relative.root, lang()) }}{{ harmonyInfo().relative.scaleId === 'natural_minor' ? 'm' : '' }}
-          </button>
-        </div>
-      </div>
-
-      <div class="info-block">
-        <span class="blk-label">{{ i18n.t('circle.secDom') }}</span>
-        <div class="chips-row">
-          @for (sd of harmonyInfo().secondaryDominants; track sd.label) {
-            <button type="button" class="chip yellow" (click)="previewChord(sd.root, sd.chordId)">
-              <span class="chip-deg">{{ sd.label }}</span>
-              <strong>{{ theory.formatChordName(sd.root, sd.chordId, lang()) }}</strong>
-            </button>
-          }
-        </div>
-      </div>
-
-      <div class="info-block">
-        <span class="blk-label">{{ i18n.t('circle.modal') }}</span>
-        <div class="chips-row">
-          @for (mb of harmonyInfo().modalBorrowings; track mb.label) {
-            <button type="button" class="chip magenta" (click)="previewChord(mb.root, mb.chordId)">
-              <span class="chip-deg">{{ mb.label }}</span>
-              <strong>{{ theory.formatChordName(mb.root, mb.chordId, lang()) }}</strong>
-            </button>
-          }
-        </div>
+      <div class="circle-tabs">
+        <button type="button" [class.active]="activeTab() === 'harmony'" (click)="setTab('harmony')">
+          {{ i18n.t('circle.tabHarmony') }}
+        </button>
+        <button type="button" [class.active]="activeTab() === 'guide'" (click)="setTab('guide')">
+          {{ i18n.t('circle.tabGuide') }}
+        </button>
+        <button type="button" [class.active]="activeTab() === 'practice'" (click)="setTab('practice')">
+          {{ i18n.t('circle.tabPractice') }}
+        </button>
       </div>
     </div>
+
+    <!-- ONGLET 1 : HARMONIE DE LA TONALITÉ -->
+    @if (activeTab() === 'harmony') {
+      <div class="info-grid">
+        <div class="info-block">
+          <span class="blk-label">{{ i18n.t('circle.signature') }}</span>
+          <div class="sig-value">
+            @if (harmonyInfo().accidentals.length === 0) {
+              <span class="muted">{{ i18n.t('circle.noAccidentals') }}</span>
+            } @else {
+              <strong>{{ harmonyInfo().accidentals.length }} {{ harmonyInfo().keySignatureCount > 0 ? '♯' : '♭' }}</strong>
+              <span class="muted">({{ harmonyInfo().accidentals.join(', ') }})</span>
+            }
+          </div>
+        </div>
+
+        <div class="info-block">
+          <span class="blk-label">{{ i18n.t('circle.neighbors') }}</span>
+          <div class="chips-row">
+            <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().subdominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
+              IV · {{ theory.formatNote(harmonyInfo().subdominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
+            </button>
+            <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().dominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
+              V · {{ theory.formatNote(harmonyInfo().dominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
+            </button>
+            <button type="button" class="chip violet" (click)="keySelect.emit(harmonyInfo().relative)">
+              {{ i18n.t('circle.relative') }} · {{ theory.formatNote(harmonyInfo().relative.root, lang()) }}{{ harmonyInfo().relative.scaleId === 'natural_minor' ? 'm' : '' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="info-block">
+          <span class="blk-label">{{ i18n.t('circle.secDom') }}</span>
+          <div class="chips-row">
+            @for (sd of harmonyInfo().secondaryDominants; track sd.label) {
+              <button type="button" class="chip yellow" (click)="previewChord(sd.root, sd.chordId)">
+                <span class="chip-deg">{{ sd.label }}</span>
+                <strong>{{ theory.formatChordName(sd.root, sd.chordId, lang()) }}</strong>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="info-block">
+          <span class="blk-label">{{ i18n.t('circle.modal') }}</span>
+          <div class="chips-row">
+            @for (mb of harmonyInfo().modalBorrowings; track mb.label) {
+              <button type="button" class="chip magenta" (click)="previewChord(mb.root, mb.chordId)">
+                <span class="chip-deg">{{ mb.label }}</span>
+                <strong>{{ theory.formatChordName(mb.root, mb.chordId, lang()) }}</strong>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ONGLET 2 : COMPRENDRE & UTILISATIONS CONCRÈTES -->
+    @if (activeTab() === 'guide') {
+      <div class="guide-grid">
+        <!-- 1. Fenêtre des 6 accords -->
+        <div class="guide-card">
+          <div class="guide-head">
+            <span class="guide-num">1</span>
+            <strong>{{ i18n.t('circle.guide1Title') }}</strong>
+          </div>
+          <p class="guide-text">{{ i18n.t('circle.guide1Body') }}</p>
+          <div class="window-6-preview">
+            @for (c of diatonicWindow().major; track c.degree) {
+              <button type="button" class="mini-win-chip maj" (click)="previewChord(c.root, 'maj', c.sliceIndex, 'major')">
+                <span>{{ c.degree }}</span>
+                <strong>{{ theory.formatNote(c.root, lang()) }}</strong>
+              </button>
+            }
+            @for (c of diatonicWindow().minor; track c.degree) {
+              <button type="button" class="mini-win-chip min" (click)="previewChord(c.root, 'min', c.sliceIndex, 'minor')">
+                <span>{{ c.degree }}</span>
+                <strong>{{ theory.formatNote(c.root, lang()) }}m</strong>
+              </button>
+            }
+          </div>
+          <div class="demo-actions">
+            <button type="button" class="btn-demo" [class.active]="activeDemoId() === 'pop6'" (click)="playGuideDemo('pop6')">
+              {{ activeDemoId() === 'pop6' ? '⏹' : '▶' }} I–V–vi–IV
+            </button>
+            <button type="button" class="btn-loop" (click)="sendDemoToPlayer('pop6')">
+              → {{ i18n.t('circle.loopInPlayer') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Sens horaire (Quintes) vs anti-horaire (Quartes) -->
+        <div class="guide-card">
+          <div class="guide-head">
+            <span class="guide-num">2</span>
+            <strong>{{ i18n.t('circle.guide2Title') }}</strong>
+          </div>
+          <p class="guide-text">{{ i18n.t('circle.guide2Body') }}</p>
+          <div class="demo-actions">
+            <button type="button" class="btn-demo" [class.active]="activeDemoId() === 'fifths'" (click)="playGuideDemo('fifths')">
+              {{ activeDemoId() === 'fifths' ? '⏹' : '▶' }} {{ i18n.t('circle.demoFifths') }}
+            </button>
+            <button type="button" class="btn-loop" (click)="sendDemoToPlayer('fifths')">→ {{ i18n.t('circle.loopShort') }}</button>
+          </div>
+          <div class="demo-actions">
+            <button type="button" class="btn-demo cyan" [class.active]="activeDemoId() === 'fourths'" (click)="playGuideDemo('fourths')">
+              {{ activeDemoId() === 'fourths' ? '⏹' : '▶' }} {{ i18n.t('circle.demoFourths') }}
+            </button>
+            <button type="button" class="btn-loop" (click)="sendDemoToPlayer('fourths')">→ {{ i18n.t('circle.loopShort') }}</button>
+          </div>
+        </div>
+
+        <!-- 3. Moduler en douceur -->
+        <div class="guide-card">
+          <div class="guide-head">
+            <span class="guide-num">3</span>
+            <strong>{{ i18n.t('circle.guide3Title') }}</strong>
+          </div>
+          <p class="guide-text">{{ i18n.t('circle.guide3Body') }}</p>
+          <div class="demo-actions">
+            <button type="button" class="btn-demo" [class.active]="activeDemoId() === 'modulate'" (click)="playGuideDemo('modulate')">
+              {{ activeDemoId() === 'modulate' ? '⏹' : '▶' }} {{ i18n.t('circle.demoModulate') }}
+            </button>
+            <button type="button" class="btn-loop" (click)="sendDemoToPlayer('modulate')">
+              → {{ i18n.t('circle.loopInPlayer') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. Substitution tritonique (opposé 180°) -->
+        <div
+          class="guide-card"
+          (mouseenter)="tritoneHoverActive.set(true)"
+          (mouseleave)="tritoneHoverActive.set(false)">
+          <div class="guide-head">
+            <span class="guide-num">4</span>
+            <strong>{{ i18n.t('circle.guide4Title') }}</strong>
+          </div>
+          <p class="guide-text">{{ i18n.t('circle.guide4Body') }}</p>
+          <div class="demo-actions">
+            <button type="button" class="btn-demo" [class.active]="activeDemoId() === 'tritone'" (click)="playGuideDemo('tritone')">
+              {{ activeDemoId() === 'tritone' ? '⏹' : '▶' }} ii–♭II7–I
+            </button>
+            <button type="button" class="btn-loop" (click)="sendDemoToPlayer('tritone')">
+              → {{ i18n.t('circle.loopInPlayer') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ONGLET 3 : ENTRAÎNEMENT (TOUR DES 12 TONALITÉS) -->
+    @if (activeTab() === 'practice') {
+      <div class="practice-card">
+        <div class="practice-head">
+          <strong>{{ i18n.t('circle.ex2Title') }}</strong>
+          <div class="drill-controls-inline">
+            <button type="button" class="btn-mini" (click)="stepDrill(-1)" [title]="i18n.t('diagram.prev')">‹</button>
+            <button type="button" class="btn-demo" [class.active]="drillRunning()" (click)="toggleDrillRun()">
+              {{ drillRunning() ? '⏹ Stop' : '▶ ' + i18n.t('circle.drillStart') }}
+            </button>
+            <button type="button" class="btn-mini" (click)="stepDrill(1)" [title]="i18n.t('diagram.next')">›</button>
+          </div>
+        </div>
+
+        <p class="guide-text">{{ i18n.t('circle.ex2Desc') }}</p>
+
+        <div class="drill-options">
+          <div class="mini-toggle">
+            @if (drillChordType() === 'ii-v-i') {
+              <button type="button" [class.active]="drillDirection() === 'jazz-chain'" (click)="setDrillDirection('jazz-chain')">⇄ {{ i18n.t('circle.jazzChainShort') }}</button>
+            }
+            <button type="button" [class.active]="drillDirection() === 'fourths'" (click)="setDrillDirection('fourths')">↺ {{ i18n.t('circle.fourthsShort') }}</button>
+            <button type="button" [class.active]="drillDirection() === 'fifths'" (click)="setDrillDirection('fifths')">↻ {{ i18n.t('circle.fifthsShort') }}</button>
+          </div>
+
+          <div class="mini-toggle">
+            <button type="button" [class.active]="drillChordType() === 'ii-v-i'" (click)="setDrillChordType('ii-v-i')">II–V–I</button>
+            <button type="button" [class.active]="drillChordType() === '7'" (click)="setDrillChordType('7')">7</button>
+            <button type="button" [class.active]="drillChordType() === 'maj'" (click)="setDrillChordType('maj')">Maj</button>
+            <button type="button" [class.active]="drillChordType() === 'm7'" (click)="setDrillChordType('m7')">m7</button>
+          </div>
+
+          <div class="mini-toggle">
+            @for (b of [60, 80, 100, 120]; track b) {
+              <button type="button" [class.active]="drillBpm() === b" (click)="setDrillBpm(b)">{{ b }}</button>
+            }
+          </div>
+        </div>
+
+        @if (currentDrillStep(); as step) {
+          <div class="drill-status-bar">
+            <div class="drill-beats">
+              @for (b of [0, 1, 2, 3]; track b) {
+                <span class="beat-dot" [class.accent]="b === 0" [class.lit]="drillBeat() === b"></span>
+              }
+            </div>
+            <span class="drill-step-num">{{ (drillStepIdx() % drillSteps().length) + 1 }}/{{ drillSteps().length }}</span>
+            <strong class="drill-active-chord">{{ step.label }}</strong>
+            @if (nextDrillStep(); as nextSt) {
+              <span class="drill-next">→ {{ nextSt.label }}</span>
+            }
+          </div>
+        }
+      </div>
+    }
   </div>
 </section>

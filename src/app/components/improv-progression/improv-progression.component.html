@@ -70,10 +70,50 @@
         <input type="range" min="60" max="170" [ngModel]="bpm()" (ngModelChange)="bpm.set($event)">
       </label>
       <div class="mix-toggles">
-        <label><input type="checkbox" [(ngModel)]="drumsEnabled"> {{ i18n.t('improv.drums') }}</label>
-        <label><input type="checkbox" [(ngModel)]="bassEnabled"> {{ i18n.t('improv.bass') }}</label>
-        <label><input type="checkbox" [(ngModel)]="chordsEnabled"> {{ i18n.t('improv.chords') }}</label>
-        <label><input type="checkbox" [(ngModel)]="clickEnabled"> {{ i18n.t('improv.click') }}</label>
+        <div class="mix-channel" [class.muted]="!drumsEnabled">
+          <label><input type="checkbox" [(ngModel)]="drumsEnabled"> {{ i18n.t('improv.drums') }}</label>
+          <input
+            type="range"
+            class="vol-slider"
+            min="0"
+            max="100"
+            [ngModel]="drumsVolume"
+            (ngModelChange)="setTrackVolume('drums', $event)"
+            [title]="i18n.t('improv.drums') + ' ' + drumsVolume + '%'">
+        </div>
+        <div class="mix-channel" [class.muted]="!bassEnabled">
+          <label><input type="checkbox" [(ngModel)]="bassEnabled"> {{ i18n.t('improv.bass') }}</label>
+          <input
+            type="range"
+            class="vol-slider"
+            min="0"
+            max="100"
+            [ngModel]="bassVolume"
+            (ngModelChange)="setTrackVolume('bass', $event)"
+            [title]="i18n.t('improv.bass') + ' ' + bassVolume + '%'">
+        </div>
+        <div class="mix-channel" [class.muted]="!chordsEnabled">
+          <label><input type="checkbox" [(ngModel)]="chordsEnabled"> {{ i18n.t('improv.chords') }}</label>
+          <input
+            type="range"
+            class="vol-slider"
+            min="0"
+            max="100"
+            [ngModel]="chordsVolume"
+            (ngModelChange)="setTrackVolume('chords', $event)"
+            [title]="i18n.t('improv.chords') + ' ' + chordsVolume + '%'">
+        </div>
+        <div class="mix-channel" [class.muted]="!clickEnabled">
+          <label><input type="checkbox" [(ngModel)]="clickEnabled"> {{ i18n.t('improv.click') }}</label>
+          <input
+            type="range"
+            class="vol-slider"
+            min="0"
+            max="100"
+            [ngModel]="clickVolume"
+            (ngModelChange)="setTrackVolume('click', $event)"
+            [title]="i18n.t('improv.click') + ' ' + clickVolume + '%'">
+        </div>
       </div>
       <div class="variant-picker">
         <select

@@ -17,7 +17,7 @@ export class ReverseChordBarComponent {
 
   readonly playSelected = output<void>();
   readonly clearSelected = output<void>();
-  readonly applyChord = output<{ root: NoteIdentity; chordId: string }>();
+  readonly applyChord = output<{ root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }>();
   readonly applyScale = output<{ root: NoteIdentity; scaleId: string }>();
 
   readonly sortedNoteNames = computed<string[]>(() => {

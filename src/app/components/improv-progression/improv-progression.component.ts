@@ -51,6 +51,28 @@ export class ImprovProgressionComponent implements OnDestroy {
   chordsEnabled = true;
   clickEnabled = false;
 
+  drumsVolume = 75;
+  bassVolume = 50;
+  chordsVolume = 85;
+  clickVolume = 60;
+
+  setTrackVolume(track: 'drums' | 'bass' | 'chords' | 'click', value: number): void {
+    const v = Math.max(0, Math.min(100, Number(value)));
+    if (track === 'drums') {
+      this.drumsVolume = v;
+      this.drumsEnabled = v > 0;
+    } else if (track === 'bass') {
+      this.bassVolume = v;
+      this.bassEnabled = v > 0;
+    } else if (track === 'chords') {
+      this.chordsVolume = v;
+      this.chordsEnabled = v > 0;
+    } else {
+      this.clickVolume = v;
+      this.clickEnabled = v > 0;
+    }
+  }
+
   private timeoutId: ReturnType<typeof setTimeout> | null = null;
   private beatCounter = 0;
 
@@ -195,7 +217,7 @@ export class ImprovProgressionComponent implements OnDestroy {
     }
 
     if (this.drumsEnabled) {
-      this.audio.playStyleDrumBeat(this.selectedStyleId(), beat, beatSec);
+      this.audio.playStyleDrumBeat(this.selectedStyleId(), beat, beatSec, this.drumsVolume / 100);
     }
 
     if (this.bassEnabled) {
@@ -203,7 +225,7 @@ export class ImprovProgressionComponent implements OnDestroy {
     }
 
     if (this.clickEnabled) {
-      this.audio.playMetronomeClick(beat === 0);
+      this.audio.playMetronomeClick(beat === 0, this.clickVolume / 100);
     }
   }
 
@@ -229,61 +251,65 @@ export class ImprovProgressionComponent implements OnDestroy {
    * Comping rythmique adapté au style (Jazz, Bossa, Funk, Blues, Neo-Soul, Lo-Fi, Rock, Pop).
    */
   private playStyleCompingBeat(step: GeneratedStep, beat: number, beatSec: number): void {
+    const volScale = this.chordsVolume / 100;
+    if (volScale <= 0) return;
     const style = this.selectedStyleId();
     const notes = this.buildCompingVoicing(step);
     const half = beatSec * 0.5;
     const swing = beatSec * 0.66;
+    const play = (dur: number, delay: number, baseVol: number) =>
+      this.audio.playBackingChord(notes, style, dur, delay, baseVol * volScale);
 
     if (style === 'jazz') {
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.7, 0, 0.12);
+        play(beatSec * 1.7, 0, 0.13);
       } else if (beat === 1) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.85, swing, 0.085);
+        play(beatSec * 0.85, swing, 0.092);
       }
     } else if (style === 'bossa') {
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.3, 0, 0.125);
+        play(beatSec * 1.3, 0, 0.13);
       } else if (beat === 1) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.9, half, 0.095);
+        play(beatSec * 0.9, half, 0.1);
       } else if (beat === 3) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.75, 0, 0.09);
+        play(beatSec * 0.75, 0, 0.095);
       }
     } else if (style === 'funk') {
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.42, 0, 0.125);
+        play(beatSec * 0.42, 0, 0.13);
       } else if (beat === 1) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.34, half, 0.1);
+        play(beatSec * 0.34, half, 0.105);
       } else if (beat === 3) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.3, half, 0.095);
+        play(beatSec * 0.3, half, 0.095);
       }
     } else if (style === 'blues') {
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.3, 0, 0.125);
+        play(beatSec * 1.3, 0, 0.13);
       } else if (beat === 1) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.55, swing, 0.085);
+        play(beatSec * 0.55, swing, 0.09);
       } else if (beat === 2) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.2, 0, 0.1);
+        play(beatSec * 1.2, 0, 0.105);
       }
     } else if (style === 'neosoul' || style === 'lofi') {
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 2.8, 0, 0.13);
+        play(beatSec * 2.8, 0, 0.135);
       } else if (beat === 2) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.4, beatSec * 0.54, 0.075);
+        play(beatSec * 1.4, beatSec * 0.54, 0.08);
       }
     } else if (style === 'rock') {
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.5, 0, 0.13);
+        play(beatSec * 1.5, 0, 0.135);
       } else if (beat === 1) {
-        this.audio.playBackingChord(notes, style, beatSec * 0.7, half, 0.09);
+        play(beatSec * 0.7, half, 0.095);
       } else if (beat === 2) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.4, 0, 0.11);
+        play(beatSec * 1.4, 0, 0.115);
       }
     } else {
       // Pop
       if (beat === 0) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.9, 0, 0.125);
+        play(beatSec * 1.9, 0, 0.13);
       } else if (beat === 2) {
-        this.audio.playBackingChord(notes, style, beatSec * 1.6, 0, 0.095);
+        play(beatSec * 1.6, 0, 0.1);
       }
     }
   }
@@ -292,6 +318,8 @@ export class ImprovProgressionComponent implements OnDestroy {
    * Ligne de basse adaptée au style actif (walking jazz, bossa, blues, funk, pop, rock, neo-soul, lo-fi).
    */
   private playStyleBassBeat(step: GeneratedStep, nextStep: GeneratedStep, beat: number, beatSec: number): void {
+    const volScale = (this.bassVolume / 100) * 0.68;
+    if (volScale <= 0) return;
     const def = this.theory.getChordById(step.chordId);
     // Registre grave bien audible (A1=33 à G#2=44)
     const rootMidi = 33 + ((step.root.pitchClass - 9 + 12) % 12);
@@ -299,6 +327,8 @@ export class ImprovProgressionComponent implements OnDestroy {
     const thirdInt = def.intervals[1] ?? 4;
     const fifthInt = def.intervals[2] ?? 7;
     const style = this.selectedStyleId();
+    const play = (midi: number, dur: number, delay: number, baseVol: number) =>
+      this.audio.playBassNote(midi, dur, delay, baseVol * volScale);
 
     if (style === 'jazz') {
       let note = rootMidi;
@@ -308,74 +338,75 @@ export class ImprovProgressionComponent implements OnDestroy {
         const approach = nextRootMidi > rootMidi ? nextRootMidi - 1 : nextRootMidi + 1;
         note = approach;
       }
-      this.audio.playBassNote(note, beatSec * 2.2, 0, beat === 0 ? 0.36 : 0.3);
+      play(note, beatSec * 2.2, 0, beat === 0 ? 0.34 : 0.28);
     } else if (style === 'bossa') {
       if (beat === 0) {
-        this.audio.playBassNote(rootMidi, beatSec * 2.6, 0, 0.36);
+        play(rootMidi, beatSec * 2.6, 0, 0.34);
       } else if (beat === 1) {
         const lowFifth = rootMidi + fifthInt - 12 >= 28 ? rootMidi + fifthInt - 12 : rootMidi + fifthInt;
-        this.audio.playBassNote(lowFifth, beatSec * 1.4, beatSec * 0.5, 0.26);
+        play(lowFifth, beatSec * 1.4, beatSec * 0.5, 0.25);
       } else if (beat === 2) {
         const lowFifth = rootMidi + fifthInt - 12 >= 28 ? rootMidi + fifthInt - 12 : rootMidi + fifthInt;
-        this.audio.playBassNote(lowFifth, beatSec * 2.5, 0, 0.32);
+        play(lowFifth, beatSec * 2.5, 0, 0.3);
       }
     } else if (style === 'blues') {
       let note = rootMidi;
       if (beat === 1) note = rootMidi + thirdInt;
       else if (beat === 2) note = rootMidi + fifthInt;
       else if (beat === 3) note = rootMidi + 9;
-      this.audio.playBassNote(note, beatSec * 2.1, 0, beat === 0 ? 0.36 : 0.3);
+      play(note, beatSec * 2.1, 0, beat === 0 ? 0.34 : 0.28);
     } else if (style === 'funk') {
       // Basse Funk : fondamentale syncopée + octave + b7
       if (beat === 0) {
-        this.audio.playBassNote(rootMidi, beatSec * 0.85, 0, 0.38);
-        this.audio.playBassNote(rootMidi + 12, beatSec * 0.55, beatSec * 0.75, 0.27);
+        play(rootMidi, beatSec * 0.85, 0, 0.36);
+        play(rootMidi + 12, beatSec * 0.55, beatSec * 0.75, 0.25);
       } else if (beat === 1) {
-        this.audio.playBassNote(rootMidi + 10, beatSec * 0.65, beatSec * 0.5, 0.26);
+        play(rootMidi + 10, beatSec * 0.65, beatSec * 0.5, 0.24);
       } else if (beat === 2) {
-        this.audio.playBassNote(rootMidi, beatSec * 0.9, beatSec * 0.5, 0.34);
+        play(rootMidi, beatSec * 0.9, beatSec * 0.5, 0.32);
       } else if (beat === 3) {
-        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 0.7, beatSec * 0.5, 0.28);
+        play(rootMidi + fifthInt, beatSec * 0.7, beatSec * 0.5, 0.26);
       }
     } else if (style === 'rock') {
       // Basse Rock : pulse régulière fondamentale + relance quinte
       if (beat === 0 || beat === 2) {
-        this.audio.playBassNote(rootMidi, beatSec * 1.5, 0, 0.37);
-        this.audio.playBassNote(rootMidi, beatSec * 1.1, beatSec * 0.5, 0.28);
+        play(rootMidi, beatSec * 1.5, 0, 0.35);
+        play(rootMidi, beatSec * 1.1, beatSec * 0.5, 0.26);
       } else if (beat === 3) {
-        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 1.2, 0, 0.3);
+        play(rootMidi + fifthInt, beatSec * 1.2, 0, 0.28);
       }
     } else if (style === 'lofi') {
       // Basse Lo-Fi : grave ample et minimaliste
       if (beat === 0) {
-        this.audio.playBassNote(rootMidi, beatSec * 3.4, 0, 0.36);
+        play(rootMidi, beatSec * 3.4, 0, 0.34);
       } else if (beat === 2) {
-        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 2.0, beatSec * 0.52, 0.25);
+        play(rootMidi + fifthInt, beatSec * 2.0, beatSec * 0.52, 0.24);
       }
     } else if (style === 'neosoul') {
       if (beat === 0) {
-        this.audio.playBassNote(rootMidi, beatSec * 3.2, 0, 0.37);
+        play(rootMidi, beatSec * 3.2, 0, 0.35);
       } else if (beat === 2) {
-        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 2.2, 0, 0.28);
+        play(rootMidi + fifthInt, beatSec * 2.2, 0, 0.26);
       } else if (beat === 3) {
         const approach = nextRootMidi - 2 >= 28 ? nextRootMidi - 2 : nextRootMidi + 2;
-        this.audio.playBassNote(approach, beatSec * 1.5, beatSec * 0.45, 0.26);
+        play(approach, beatSec * 1.5, beatSec * 0.45, 0.24);
       }
     } else {
       // Pop
       if (beat === 0) {
-        this.audio.playBassNote(rootMidi, beatSec * 2.8, 0, 0.36);
+        play(rootMidi, beatSec * 2.8, 0, 0.34);
       } else if (beat === 2) {
-        this.audio.playBassNote(rootMidi, beatSec * 2.2, 0, 0.31);
+        play(rootMidi, beatSec * 2.2, 0, 0.29);
       } else if (beat === 3) {
-        this.audio.playBassNote(rootMidi + fifthInt, beatSec * 1.8, 0, 0.27);
+        play(rootMidi + fifthInt, beatSec * 1.8, 0, 0.25);
       }
     }
   }
 
   private strumStep(step: GeneratedStep): void {
     const notes = this.buildCompingVoicing(step);
-    this.audio.playBackingChord(notes, this.selectedStyleId(), 1.6, 0, 0.13);
+    const vol = Math.max(0.06, 0.135 * (this.chordsVolume / 100));
+    this.audio.playBackingChord(notes, this.selectedStyleId(), 1.65, 0, vol);
   }
 
   formatGuideTones(step: GeneratedStep | null): string {

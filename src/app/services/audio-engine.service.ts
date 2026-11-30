@@ -118,6 +118,10 @@ export class AudioEngineService {
       this.playPianoNote(midi, duration, delay, volume, pan);
       return;
     }
+    if (activeMode === 'bass') {
+      this.playElectricBassNote(midi, duration, delay, volume, pan);
+      return;
+    }
 
     const ctx = this.ensureContext();
     const now = ctx.currentTime + delay;
@@ -168,7 +172,7 @@ export class AudioEngineService {
 
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(volume, now + 0.009);
-    gain.gain.exponentialRampToValueAtTime(volume * 0.56, now + 0.16);
+    gain.gain.exponentialRampToValueAtTime(volume * 0.62, now + 0.19);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
     osc1.connect(filter);
@@ -211,7 +215,7 @@ export class AudioEngineService {
 
     masterGain.gain.setValueAtTime(0.0001, now);
     masterGain.gain.linearRampToValueAtTime(volume, now + 0.007);
-    masterGain.gain.exponentialRampToValueAtTime(volume * 0.46, now + 0.2);
+    masterGain.gain.exponentialRampToValueAtTime(volume * 0.52, now + 0.24);
     masterGain.gain.exponentialRampToValueAtTime(0.0007, now + duration);
 
     const harmonics: { mult: number; type: OscillatorType; amp: number; detune: number }[] = [
@@ -274,7 +278,7 @@ export class AudioEngineService {
 
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(volume, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(volume * 0.65, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(volume * 0.7, now + 0.26);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
 
     bodyOsc1.connect(filter);
@@ -292,6 +296,67 @@ export class AudioEngineService {
     bodyOsc1.stop(now + duration + 0.06);
     bodyOsc2.stop(now + duration + 0.06);
     tineOsc.stop(now + 0.2);
+  }
+
+  /**
+   * Synthèse de basse électrique chaleureuse (fondamentale ronde + harmonique grave + attaque au doigt)
+   */
+  private playElectricBassNote(midi: number, duration = 1.45, delay = 0, volume = 0.28, pan = 0): void {
+    const ctx = this.ensureContext();
+    const now = ctx.currentTime + delay;
+    const freq = this.midiToFreq(midi);
+
+    const subOsc = ctx.createOscillator();
+    const bodyOsc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    subOsc.type = 'sine';
+    bodyOsc.type = 'triangle';
+    subOsc.frequency.setValueAtTime(freq, now);
+    bodyOsc.frequency.setValueAtTime(freq, now);
+    bodyOsc.detune.setValueAtTime(2.5, now);
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.55, now);
+
+    // Léger bruit d'attaque de corde au doigt
+    const pluck = ctx.createBufferSource();
+    pluck.buffer = this.getNoiseBuffer(ctx);
+    const pluckFilter = ctx.createBiquadFilter();
+    pluckFilter.type = 'bandpass';
+    pluckFilter.frequency.setValueAtTime(Math.min(1400, freq * 6), now);
+    pluckFilter.Q.setValueAtTime(1.2, now);
+    const pluckGain = ctx.createGain();
+    pluckGain.gain.setValueAtTime(volume * 0.14, now);
+    pluckGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(1.1, now);
+    filter.frequency.setValueAtTime(Math.min(1800, Math.max(420, freq * 8)), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(180, freq * 2.4), now + Math.min(duration * 0.75, 0.9));
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume * 1.15, now + 0.009);
+    gain.gain.exponentialRampToValueAtTime(volume * 0.72, now + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    subOsc.connect(filter);
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(filter);
+    pluck.connect(pluckFilter);
+    pluckFilter.connect(pluckGain);
+    pluckGain.connect(filter);
+    filter.connect(gain);
+
+    this.routeToMaster(ctx, gain, 0.08, pan);
+
+    subOsc.start(now);
+    bodyOsc.start(now);
+    pluck.start(now);
+    subOsc.stop(now + duration + 0.05);
+    bodyOsc.stop(now + duration + 0.05);
+    pluck.stop(now + 0.04);
   }
 
   /**
@@ -317,21 +382,30 @@ export class AudioEngineService {
       style === 'bossa' ? 0.022 :
       useRhodes ? 0.018 : 0.032;
 
+    const chordDur = style === 'funk' ? duration + 0.1 : duration * 1.16 + 0.18;
+
     sorted.forEach((midi, idx) => {
       const pan = sorted.length > 1 ? ((idx / (sorted.length - 1)) - 0.5) * 0.45 : 0;
       const noteDelay = delay + idx * spreadStep;
       if (useRhodes) {
-        this.playElectricPianoNote(midi, duration, noteDelay, volume, style === 'lofi', pan);
+        this.playElectricPianoNote(midi, chordDur, noteDelay, volume, style === 'lofi', pan);
       } else {
-        const mode: InstrumentMode = style === 'bossa' || style === 'rock' || style === 'funk' ? 'guitar' : this.instrument;
-        this.playNote(midi, duration, noteDelay, volume, mode, pan);
+        const compMode: InstrumentMode =
+          style === 'bossa' || style === 'rock' || style === 'funk' || this.instrument === 'bass'
+            ? 'guitar'
+            : this.instrument;
+        this.playNote(midi, chordDur, noteDelay, volume, compMode, pan);
       }
     });
   }
 
   playChordStrum(midiNotes: number[], arpeggioStep = 0.045, duration = 1.8, mode?: InstrumentMode): void {
     const activeMode = mode ?? this.instrument;
-    const step = activeMode === 'piano' ? Math.min(arpeggioStep, 0.018) : arpeggioStep;
+    const step = activeMode === 'piano'
+      ? Math.min(arpeggioStep, 0.018)
+      : activeMode === 'bass'
+        ? Math.max(arpeggioStep, 0.085)
+        : arpeggioStep;
     const sorted = [...midiNotes].sort((a, b) => a - b);
     sorted.forEach((midi, idx) => {
       const pan = sorted.length > 1 ? ((idx / (sorted.length - 1)) - 0.5) * 0.4 : 0;
@@ -434,7 +508,8 @@ export class AudioEngineService {
     }
   }
 
-  playMetronomeClick(accent = false): void {
+  playMetronomeClick(accent = false, volumeScale = 1): void {
+    if (volumeScale <= 0) return;
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -442,7 +517,7 @@ export class AudioEngineService {
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(accent ? 1200 : 820, now);
-    gain.gain.setValueAtTime(accent ? 0.16 : 0.09, now);
+    gain.gain.setValueAtTime((accent ? 0.16 : 0.09) * volumeScale, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
 
     osc.connect(gain);
@@ -596,106 +671,108 @@ export class AudioEngineService {
   /**
    * Pattern de batterie Web Audio adapté aux 8 styles d'improvisation.
    */
-  playStyleDrumBeat(style: ProgressionStyleId, beat: number, beatSec: number): void {
+  playStyleDrumBeat(style: ProgressionStyleId, beat: number, beatSec: number, volumeScale = 1): void {
+    if (volumeScale <= 0) return;
+    const v = Math.max(0, Math.min(1.4, volumeScale));
     const half = beatSec * 0.5;
     const sixteenth = beatSec * 0.25;
     const swing = beatSec * 0.66;
 
     if (style === 'jazz') {
-      this.playRide(0, beat === 0 ? 0.08 : 0.065);
+      this.playRide(0, (beat === 0 ? 0.08 : 0.065) * v);
       if (beat === 1 || beat === 3) {
-        this.playRide(swing, 0.05);
-        this.playHiHat(0, false, 0.09);
+        this.playRide(swing, 0.05 * v);
+        this.playHiHat(0, false, 0.09 * v);
       }
-      if (beat === 0) this.playKick(0, 0.22);
-      else if (beat === 2) this.playKick(0, 0.15);
+      if (beat === 0) this.playKick(0, 0.22 * v);
+      else if (beat === 2) this.playKick(0, 0.15 * v);
     } else if (style === 'blues') {
-      this.playHiHat(0, false, 0.08);
-      this.playHiHat(swing, false, 0.052);
-      if (beat === 0 || beat === 2) this.playKick(0, 0.35);
-      if (beat === 1 || beat === 3) this.playSnare(0, 0.18);
-      if (beat === 3) this.playKick(swing, 0.22);
+      this.playHiHat(0, false, 0.08 * v);
+      this.playHiHat(swing, false, 0.052 * v);
+      if (beat === 0 || beat === 2) this.playKick(0, 0.35 * v);
+      if (beat === 1 || beat === 3) this.playSnare(0, 0.18 * v);
+      if (beat === 3) this.playKick(swing, 0.22 * v);
     } else if (style === 'bossa') {
-      this.playRide(0, 0.048);
-      this.playRide(half, 0.032);
-      if (beat === 0 || beat === 2) this.playKick(0, 0.3);
-      if (beat === 1 || beat === 3) this.playKick(half, 0.22);
+      this.playRide(0, 0.048 * v);
+      this.playRide(half, 0.032 * v);
+      if (beat === 0 || beat === 2) this.playKick(0, 0.3 * v);
+      if (beat === 1 || beat === 3) this.playKick(half, 0.22 * v);
       if (beat === 0) {
-        this.playRimshot(0, 0.13);
-        this.playRimshot(half, 0.1);
+        this.playRimshot(0, 0.13 * v);
+        this.playRimshot(half, 0.1 * v);
       } else if (beat === 1) {
-        this.playRimshot(half, 0.12);
+        this.playRimshot(half, 0.12 * v);
       } else if (beat === 3) {
-        this.playRimshot(0, 0.13);
+        this.playRimshot(0, 0.13 * v);
       }
     } else if (style === 'neosoul') {
-      this.playHiHat(0, false, 0.072);
-      this.playHiHat(beatSec * 0.56, false, 0.042);
+      this.playHiHat(0, false, 0.072 * v);
+      this.playHiHat(beatSec * 0.56, false, 0.042 * v);
       if (beat === 0) {
-        this.playKick(0, 0.36);
+        this.playKick(0, 0.36 * v);
       } else if (beat === 1) {
-        this.playSnare(0, 0.14, true);
-        this.playRimshot(0, 0.11);
-        this.playKick(beatSec * 0.58, 0.25);
+        this.playSnare(0, 0.14 * v, true);
+        this.playRimshot(0, 0.11 * v);
+        this.playKick(beatSec * 0.58, 0.25 * v);
       } else if (beat === 2) {
-        this.playKick(beatSec * 0.56, 0.24);
+        this.playKick(beatSec * 0.56, 0.24 * v);
       } else if (beat === 3) {
-        this.playSnare(0, 0.16, true);
-        this.playRimshot(0, 0.12);
+        this.playSnare(0, 0.16 * v, true);
+        this.playRimshot(0, 0.12 * v);
       }
     } else if (style === 'funk') {
       // Groove 16e serré avec ghost notes de caisse claire et charley ouvert fin de mesure
-      this.playHiHat(0, false, 0.08);
-      this.playHiHat(sixteenth, false, 0.035);
-      this.playHiHat(half, false, 0.065);
-      this.playHiHat(half + sixteenth, beat === 3, beat === 3 ? 0.065 : 0.035);
+      this.playHiHat(0, false, 0.08 * v);
+      this.playHiHat(sixteenth, false, 0.035 * v);
+      this.playHiHat(half, false, 0.065 * v);
+      this.playHiHat(half + sixteenth, beat === 3, (beat === 3 ? 0.065 : 0.035) * v);
       if (beat === 0) {
-        this.playKick(0, 0.4);
-        this.playKick(half + sixteenth, 0.24);
+        this.playKick(0, 0.4 * v);
+        this.playKick(half + sixteenth, 0.24 * v);
       } else if (beat === 1) {
-        this.playSnare(0, 0.2);
-        this.playSnare(half + sixteenth, 0.07, true);
+        this.playSnare(0, 0.2 * v);
+        this.playSnare(half + sixteenth, 0.07 * v, true);
       } else if (beat === 2) {
-        this.playKick(half, 0.34);
-        this.playSnare(sixteenth, 0.06, true);
+        this.playKick(half, 0.34 * v);
+        this.playSnare(sixteenth, 0.06 * v, true);
       } else if (beat === 3) {
-        this.playSnare(0, 0.21);
+        this.playSnare(0, 0.21 * v);
       }
     } else if (style === 'rock') {
       // Groove rock droit et entraînant
-      this.playHiHat(0, false, 0.09);
-      this.playHiHat(half, false, 0.065);
+      this.playHiHat(0, false, 0.09 * v);
+      this.playHiHat(half, false, 0.065 * v);
       if (beat === 0) {
-        this.playKick(0, 0.42);
+        this.playKick(0, 0.42 * v);
       } else if (beat === 1) {
-        this.playSnare(0, 0.22);
+        this.playSnare(0, 0.22 * v);
       } else if (beat === 2) {
-        this.playKick(0, 0.38);
-        this.playKick(half, 0.32);
+        this.playKick(0, 0.38 * v);
+        this.playKick(half, 0.32 * v);
       } else if (beat === 3) {
-        this.playSnare(0, 0.22);
+        this.playSnare(0, 0.22 * v);
       }
     } else if (style === 'lofi') {
       // Lo-Fi feutré : kick doux, rim/snare étouffé, charley détendu
-      this.playHiHat(0, false, 0.048);
-      this.playHiHat(beatSec * 0.54, false, 0.03);
+      this.playHiHat(0, false, 0.048 * v);
+      this.playHiHat(beatSec * 0.54, false, 0.03 * v);
       if (beat === 0) {
-        this.playKick(0, 0.34);
+        this.playKick(0, 0.34 * v);
       } else if (beat === 1) {
-        this.playSnare(0, 0.12, true);
-        this.playRimshot(0, 0.08);
+        this.playSnare(0, 0.12 * v, true);
+        this.playRimshot(0, 0.08 * v);
       } else if (beat === 2) {
-        this.playKick(beatSec * 0.52, 0.28);
+        this.playKick(beatSec * 0.52, 0.28 * v);
       } else if (beat === 3) {
-        this.playSnare(0, 0.13, true);
+        this.playSnare(0, 0.13 * v, true);
       }
     } else {
       // Pop
-      this.playHiHat(0, false, 0.08);
-      this.playHiHat(half, false, 0.052);
-      if (beat === 0 || beat === 2) this.playKick(0, 0.37);
-      if (beat === 2) this.playKick(half, 0.25);
-      if (beat === 1 || beat === 3) this.playSnare(0, 0.19);
+      this.playHiHat(0, false, 0.08 * v);
+      this.playHiHat(half, false, 0.052 * v);
+      if (beat === 0 || beat === 2) this.playKick(0, 0.37 * v);
+      if (beat === 2) this.playKick(half, 0.25 * v);
+      if (beat === 1 || beat === 3) this.playSnare(0, 0.19 * v);
     }
   }
 }

@@ -197,19 +197,44 @@
 
   .mix-toggles {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    font-size: 0.76rem;
+    gap: 8px;
+    font-size: 0.74rem;
     color: var(--base1);
 
-    label {
+    .mix-channel {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      cursor: pointer;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--base02);
+      border: 1px solid var(--border-color);
+      transition: opacity 0.14s ease;
 
-      input {
+      &.muted {
+        opacity: 0.5;
+      }
+
+      label {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+
+        input {
+          accent-color: var(--cyan);
+        }
+      }
+
+      .vol-slider {
+        width: 48px;
+        height: 4px;
         accent-color: var(--cyan);
+        padding: 0;
+        cursor: pointer;
       }
     }
   }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import {
   ChordDefinition,
   DiatonicChord,
@@ -6,7 +6,7 @@ import {
   NoteIdentity,
   ScaleDefinition
 } from '../../models/music.models';
-import { MusicTheoryService } from '../../services/music-theory.service';
+import { ChordSuggestionItem, ChordSuggestionsBundle, MusicTheoryService } from '../../services/music-theory.service';
 import { I18nService } from '../../services/i18n.service';
 
 @Component({
@@ -27,12 +27,13 @@ export class TheoryControlsComponent {
 
   readonly activeChordRoot = input.required<NoteIdentity>();
   readonly activeChordId = input<string>('maj7');
+  readonly activeChordBass = input<NoteIdentity | null>(null);
   readonly activeChordNotes = input<NoteIdentity[]>([]);
 
   readonly keyRootChange = output<NoteIdentity>();
   readonly scaleIdChange = output<string>();
   readonly seventhToggleChange = output<boolean>();
-  readonly chordSelect = output<{ root: NoteIdentity; chordId: string }>();
+  readonly chordSelect = output<{ root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }>();
   readonly playScale = output<void>();
   readonly playChord = output<void>();
 
@@ -48,6 +49,23 @@ export class TheoryControlsComponent {
     this.theory.getRomanDegree(this.activeChordRoot(), this.activeChordId(), this.keyRoot(), this.scaleId())
   );
 
+  readonly showSuggestions = signal<boolean>(true);
+
+  readonly suggestions = computed<ChordSuggestionsBundle>(() =>
+    this.theory.getChordSuggestions(
+      this.activeChordRoot(),
+      this.activeChordId(),
+      this.keyRoot(),
+      this.scaleId(),
+      this.i18n.lang()
+    )
+  );
+
+  pickSuggestion(item: ChordSuggestionItem): void {
+    this.chordSelect.emit({ root: item.root, chordId: item.chordId });
+    this.playChord.emit();
+  }
+
   onKeyRootSelect(event: Event): void {
     const idx = Number((event.target as HTMLSelectElement).value);
     this.keyRootChange.emit(this.theory.roots[idx]);
@@ -59,12 +77,40 @@ export class TheoryControlsComponent {
 
   onChordRootSelect(event: Event): void {
     const idx = Number((event.target as HTMLSelectElement).value);
-    this.chordSelect.emit({ root: this.theory.roots[idx], chordId: this.activeChordId() });
+    const nextRoot = this.theory.roots[idx];
+    const bass = this.activeChordBass();
+    const keepBass = bass && bass.pitchClass !== nextRoot.pitchClass ? bass : null;
+    this.chordSelect.emit({ root: nextRoot, chordId: this.activeChordId(), bass: keepBass });
   }
 
   onChordQualitySelect(event: Event): void {
     const chordId = (event.target as HTMLSelectElement).value;
-    this.chordSelect.emit({ root: this.activeChordRoot(), chordId });
+    this.chordSelect.emit({ root: this.activeChordRoot(), chordId, bass: this.activeChordBass() });
+  }
+
+  onChordBassSelect(event: Event): void {
+    const idx = Number((event.target as HTMLSelectElement).value);
+    const bass = idx >= 0 ? this.theory.roots[idx] : null;
+    const effective = bass && bass.pitchClass !== this.activeChordRoot().pitchClass ? bass : null;
+    this.chordSelect.emit({ root: this.activeChordRoot(), chordId: this.activeChordId(), bass: effective });
+    this.playChord.emit();
+  }
+
+  getBassOptionLabel(note: NoteIdentity): string {
+    const base = `/${this.theory.formatNote(note, this.lang())}`;
+    const chordNotes = this.activeChordNotes();
+    const matchIdx = chordNotes.findIndex(n => n.pitchClass === note.pitchClass);
+    if (matchIdx > 0) {
+      const iv = this.theory.formatInterval(this.currentChord().intervalLabels[matchIdx]);
+      return `${base} (${iv})`;
+    }
+    return base;
+  }
+
+  getActiveBassIndex(): number {
+    const bass = this.activeChordBass();
+    if (!bass || bass.pitchClass === this.activeChordRoot().pitchClass) return -1;
+    return this.getRootIndex(bass);
   }
 
   getRootIndex(note: NoteIdentity): number {
