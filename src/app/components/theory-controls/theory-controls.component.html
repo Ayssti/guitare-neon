@@ -27,10 +27,69 @@
     </div>
 
     <div class="notes-strip">
+      @let charIdx = scaleInsight().charNote?.index;
       @for (note of scaleNotes(); track $index) {
-        <div class="note-pill" [class.is-root]="$index === 0">
+        <button
+          type="button"
+          class="note-pill clickable"
+          [class.is-root]="$index === 0"
+          [class.is-char]="charIdx === $index && $index !== 0"
+          (click)="playScaleDegree($index)"
+          [title]="i18n.t('scaleInfo.clickNote')">
           <span class="pill-note">{{ theory.formatNote(note, lang()) }}</span>
           <span class="pill-int">{{ theory.formatInterval(currentScale().intervalLabels[$index]) }}</span>
+        </button>
+      }
+    </div>
+
+    <!-- Fiche synthétique du mode / de la gamme (épurée par défaut, détails à la demande) -->
+    @let info = scaleInsight();
+    <div class="scale-insight-block">
+      <div class="insight-summary-row">
+        <p class="insight-mood">{{ info.mood }}</p>
+        <button
+          type="button"
+          class="insight-more-btn"
+          [class.active]="showScaleDetails()"
+          (click)="showScaleDetails.set(!showScaleDetails())">
+          {{ showScaleDetails() ? i18n.t('scaleInfo.less') : i18n.t('scaleInfo.more') }}
+        </button>
+      </div>
+
+      <div class="insight-shortcuts-row">
+        @if (info.charNote; as cn) {
+          <button
+            type="button"
+            class="shortcut-chip char-chip"
+            (click)="playScaleDegree(cn.index)"
+            [title]="i18n.t('scaleInfo.charTip')">
+            <span class="sc-prefix">{{ i18n.t('scaleInfo.charNote') }}</span>
+            <strong>{{ cn.noteLabel }}</strong>
+            <span class="sc-int">({{ cn.intervalLabel }})</span>
+          </button>
+        }
+        @for (sc of info.shortcuts; track sc.root.pitchClass + ':' + sc.scaleId) {
+          <button type="button" class="shortcut-chip" (click)="pickScaleShortcut(sc)">
+            <span class="sc-prefix">{{ sc.prefix }} :</span>
+            <strong>{{ sc.label }}</strong>
+          </button>
+        }
+      </div>
+
+      @if (showScaleDetails()) {
+        <div class="insight-details">
+          <div class="detail-row">
+            <span class="detail-lbl">{{ i18n.t('scaleInfo.usage') }}</span>
+            <span class="detail-val">{{ info.usage }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-lbl">{{ i18n.t('scaleInfo.examples') }}</span>
+            <span class="detail-val muted">{{ info.examples }}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-lbl">{{ i18n.t('scaleInfo.formula') }}</span>
+            <span class="detail-val mono">{{ info.stepFormula }}</span>
+          </div>
         </div>
       }
     </div>

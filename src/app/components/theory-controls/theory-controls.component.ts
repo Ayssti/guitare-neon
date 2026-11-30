@@ -2,11 +2,19 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import {
   ChordDefinition,
   DiatonicChord,
+  InstrumentMode,
   NotationLang,
   NoteIdentity,
   ScaleDefinition
 } from '../../models/music.models';
-import { ChordSuggestionItem, ChordSuggestionsBundle, MusicTheoryService } from '../../services/music-theory.service';
+import {
+  ChordSuggestionItem,
+  ChordSuggestionsBundle,
+  MusicTheoryService,
+  ScaleInsight,
+  ScaleShortcutItem
+} from '../../services/music-theory.service';
+import { AudioEngineService } from '../../services/audio-engine.service';
 import { I18nService } from '../../services/i18n.service';
 
 @Component({
@@ -17,8 +25,10 @@ import { I18nService } from '../../services/i18n.service';
 export class TheoryControlsComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  private readonly audio = inject(AudioEngineService);
 
   readonly lang = input<NotationLang>('FR');
+  readonly instrumentMode = input<InstrumentMode>('guitar');
   readonly keyRoot = input.required<NoteIdentity>();
   readonly scaleId = input<string>('major');
   readonly scaleNotes = input<NoteIdentity[]>([]);
@@ -32,6 +42,7 @@ export class TheoryControlsComponent {
 
   readonly keyRootChange = output<NoteIdentity>();
   readonly scaleIdChange = output<string>();
+  readonly applyScaleShortcut = output<{ root: NoteIdentity; scaleId: string }>();
   readonly seventhToggleChange = output<boolean>();
   readonly chordSelect = output<{ root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }>();
   readonly playScale = output<void>();
@@ -49,7 +60,12 @@ export class TheoryControlsComponent {
     this.theory.getRomanDegree(this.activeChordRoot(), this.activeChordId(), this.keyRoot(), this.scaleId())
   );
 
+  readonly showScaleDetails = signal<boolean>(false);
   readonly showSuggestions = signal<boolean>(true);
+
+  readonly scaleInsight = computed<ScaleInsight>(() =>
+    this.theory.getScaleInsight(this.keyRoot(), this.scaleId(), this.lang(), this.i18n.lang())
+  );
 
   readonly suggestions = computed<ChordSuggestionsBundle>(() =>
     this.theory.getChordSuggestions(
@@ -60,6 +76,18 @@ export class TheoryControlsComponent {
       this.i18n.lang()
     )
   );
+
+  playScaleDegree(index: number): void {
+    const iv = this.currentScale().intervals[index];
+    if (iv === undefined) return;
+    const octaveBase = this.instrumentMode() === 'bass' ? 36 : 48;
+    const midi = octaveBase + this.keyRoot().pitchClass + iv;
+    this.audio.playNote(midi, 1.35, 0, this.instrumentMode() === 'bass' ? 0.28 : 0.22);
+  }
+
+  pickScaleShortcut(item: ScaleShortcutItem): void {
+    this.applyScaleShortcut.emit({ root: item.root, scaleId: item.scaleId });
+  }
 
   pickSuggestion(item: ChordSuggestionItem): void {
     this.chordSelect.emit({ root: item.root, chordId: item.chordId });

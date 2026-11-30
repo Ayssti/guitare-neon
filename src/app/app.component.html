@@ -99,6 +99,7 @@
 
       <app-theory-controls
         [lang]="lang()"
+        [instrumentMode]="instrumentMode()"
         [keyRoot]="keyRoot()"
         [scaleId]="scaleId()"
         [scaleNotes]="scaleNotes()"
@@ -110,6 +111,7 @@
         [activeChordNotes]="activeChordNotes()"
         (keyRootChange)="onKeyRootChange($event)"
         (scaleIdChange)="onScaleIdChange($event)"
+        (applyScaleShortcut)="onCircleKeySelect($event)"
         (seventhToggleChange)="useSeventhChords.set($event)"
         (chordSelect)="onChordSelect($event)"
         (playScale)="playCurrentScale()"

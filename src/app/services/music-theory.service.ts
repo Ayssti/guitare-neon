@@ -2582,6 +2582,224 @@ export class MusicTheoryService {
       nextChords: nextChords.slice(0, 4)
     };
   }
+
+  /**
+   * Retourne une fiche musicale synthétique (couleur, note caractéristique, utilisation,
+   * morceaux repères, formule tons/½ tons et raccourcis relatifs) pour toute gamme/mode.
+   */
+  getScaleInsight(
+    root: NoteIdentity,
+    scaleId: string,
+    lang: NotationLang,
+    uiLang: UiLang = 'fr'
+  ): ScaleInsight {
+    const isFr = uiLang === 'fr';
+    const scale = this.getScaleById(scaleId);
+    const notes = this.getScaleNotes(root, scaleId);
+    const preferFlats = root.accidental < 0 || [1, 3, 5, 8, 10].includes(root.pitchClass);
+
+    // Formule dynamique tons / demi-tons à partir des intervalles exacts
+    const steps: string[] = [];
+    for (let i = 0; i < scale.intervals.length; i++) {
+      const cur = scale.intervals[i];
+      const next = i + 1 < scale.intervals.length ? scale.intervals[i + 1] : 12;
+      const diff = next - cur;
+      if (diff === 1) steps.push(isFr ? '½' : 'H');
+      else if (diff === 2) steps.push(isFr ? 'T' : 'W');
+      else if (diff === 3) steps.push(isFr ? '1½' : 'W+H');
+      else steps.push(`${diff}st`);
+    }
+    const stepFormula = steps.join(' · ');
+
+    const metaMap: Record<string, {
+      moodFr: string; moodEn: string;
+      usageFr: string; usageEn: string;
+      examples: string;
+      charIdx: number | null;
+    }> = {
+      major: {
+        moodFr: 'Lumineux, stable et chantant — pop, folk, variété, classique.',
+        moodEn: 'Bright, stable and singable — pop, folk, classic melodies.',
+        usageFr: 'Sur les progressions majeures (I–V–vi–IV, I–IV–V) et accords Imaj7.',
+        usageEn: 'Over major progressions (I–V–vi–IV, I–IV–V) and Imaj7 chords.',
+        examples: 'Let It Be · Here Comes the Sun',
+        charIdx: 6
+      },
+      natural_minor: {
+        moodFr: 'Mélancolique, dramatique et expressif — rock, pop, ballades.',
+        moodEn: 'Melancholic, dramatic and expressive — rock, pop, ballads.',
+        usageFr: 'Sur i–♭VI–♭VII, i–iv–v et la majorité des morceaux rock/pop mineurs.',
+        usageEn: 'Over i–♭VI–♭VII, i–iv–v and most rock/pop minor progressions.',
+        examples: 'Stairway to Heaven · Losing My Religion',
+        charIdx: 5
+      },
+      harmonic_minor: {
+        moodFr: 'Tendu, néo-classique et oriental grâce à la sensible 7.',
+        moodEn: 'Dramatic, neoclassical and exotic thanks to the leading tone 7.',
+        usageFr: 'Sur le V7 d’un II–V–i mineur (ex. E7 → Am) ou riffs métal/flamenco.',
+        usageEn: 'Over the V7 in a minor II–V–i (e.g. E7 → Am) or neoclassical riffs.',
+        examples: 'Autumn Leaves (sur V7) · Misirlou',
+        charIdx: 6
+      },
+      melodic_minor: {
+        moodFr: 'Mineur fluide et jazz — sonorités modernes, fusion et altérées.',
+        moodEn: 'Smooth, sophisticated jazz minor — modern fusion & altered colors.',
+        usageFr: 'Sur un accord mMaj7, m6, ou en jazz pour colorer les accords de dominante.',
+        usageEn: 'Over mMaj7, m6 chords, or in jazz for altered dominant colors.',
+        examples: 'Solar · Nardis',
+        charIdx: 5
+      },
+      dorian: {
+        moodFr: 'Mineur lumineux et groovy grâce à la 6te majeure — funk, soul, jazz modal.',
+        moodEn: 'Bright, groovy minor thanks to the natural 6th — funk, soul, modal jazz.',
+        usageFr: 'Sur les vamps i7–IV7, le ii7 d’un II–V–I, et les grooves funk/latino.',
+        usageEn: 'Over i7–IV7 vamps, the ii7 of a II–V–I, and funk/Latin grooves.',
+        examples: 'So What · Oye Como Va',
+        charIdx: 5
+      },
+      phrygian: {
+        moodFr: 'Sombre, espagnol et incisif grâce à la seconde mineure ♭2.',
+        moodEn: 'Dark, Spanish and incisive thanks to the flat second ♭2.',
+        usageFr: 'Sur i–♭II (ex. Em–F), flamenco, métal moderne et ambiances cinématiques.',
+        usageEn: 'Over i–♭II vamps (e.g. Em–F), flamenco, modern metal & tense grooves.',
+        examples: 'Wherever I May Roam · White Rabbit',
+        charIdx: 1
+      },
+      lydian: {
+        moodFr: 'Rêveur, aérien et cinématique grâce à la quarte augmentée ♯4.',
+        moodEn: 'Dreamy, floating and cinematic thanks to the raised ♯4.',
+        usageFr: 'Sur Imaj7–II (ex. Cmaj7–D), accords maj7♯11, musiques de film et prog.',
+        usageEn: 'Over Imaj7–II (e.g. Cmaj7–D), maj7♯11 chords, film scores & prog.',
+        examples: 'Flying in a Blue Dream · The Simpsons',
+        charIdx: 3
+      },
+      mixolydian: {
+        moodFr: 'Majeur bluesy et entraînant grâce à la 7e mineure ♭7.',
+        moodEn: 'Bluesy, driving major thanks to the flat seventh ♭7.',
+        usageFr: 'Sur les accords de dominante (I7), I–♭VII–IV, blues-rock et funk.',
+        usageEn: 'Over dominant 7th chords (I7), I–♭VII–IV, blues-rock and funk.',
+        examples: 'Sweet Child O’ Mine · Norwegian Wood',
+        charIdx: 6
+      },
+      locrian: {
+        moodFr: 'Très sombre et instable (quinte diminuée ♭5 et seconde ♭2).',
+        moodEn: 'Very dark and unstable (diminished ♭5 and flat 2nd ♭2).',
+        usageFr: 'Sur l’accord demi-diminué m7♭5 (iiø7 d’un II–V–i mineur) ou riffs extrêmes.',
+        usageEn: 'Over half-diminished m7♭5 chords (iiø7 in minor II–V–i) or dark riffs.',
+        examples: 'Army of Me · YYZ (intro)',
+        charIdx: 4
+      },
+      pentatonic_major: {
+        moodFr: 'Chaud, mélodique et sans fausse note — country, folk, pop, blues majeur.',
+        moodEn: 'Warm, melodic and effortless — country, folk, pop, major blues.',
+        usageFr: 'Improvisation immédiate sur les progressions majeures I–IV–V et ballades.',
+        usageEn: 'Instant melodic soloing over major I–IV–V progressions and ballads.',
+        examples: 'My Girl · Honky Tonk Women',
+        charIdx: 4
+      },
+      pentatonic_minor: {
+        moodFr: 'Direct, expressif et incontournable — rock, blues, funk, pop.',
+        moodEn: 'Punchy, expressive and essential — rock, blues, funk, pop.',
+        usageFr: 'Passe-partout sur accords mineurs (i7), blues 12 mesures (I7) et riffs rock.',
+        usageEn: 'Go-to scale over minor chords (i7), 12-bar blues (I7) and rock riffs.',
+        examples: 'Back in Black · Smoke on the Water',
+        charIdx: 1
+      },
+      blues: {
+        moodFr: 'Mordant et expressif grâce à la « blue note » ♭5.',
+        moodEn: 'Gritty and expressive with the signature ♭5 blue note.',
+        usageFr: 'Sur grilles blues 12 mesures, rock-blues et phrasés soul/funk.',
+        usageEn: 'Over 12-bar blues charts, blues-rock and soulful phrases.',
+        examples: 'Sunshine of Your Love · The Thrill Is Gone',
+        charIdx: 3
+      }
+    };
+
+    const meta = metaMap[scale.id] ?? metaMap['major'];
+    const charIndex = meta.charIdx !== null && meta.charIdx < notes.length ? meta.charIdx : null;
+    const charNote = charIndex !== null
+      ? {
+          index: charIndex,
+          noteLabel: this.formatNote(notes[charIndex], lang),
+          intervalLabel: this.formatInterval(scale.intervalLabels[charIndex])
+        }
+      : null;
+
+    // Raccourcis 1-clic (gamme parente / relative / pentatonique associée)
+    const shortcuts: ScaleShortcutItem[] = [];
+    const addShortcut = (labelFr: string, labelEn: string, targetRoot: NoteIdentity, targetScaleId: string) => {
+      const targetScale = this.getScaleById(targetScaleId);
+      const shortScaleName = targetScaleId === 'major'
+        ? (isFr ? 'Maj' : 'Maj')
+        : targetScaleId === 'natural_minor'
+          ? (isFr ? 'Min' : 'Min')
+          : targetScaleId === 'pentatonic_major'
+            ? (isFr ? 'Penta Maj' : 'Maj Penta')
+            : targetScaleId === 'pentatonic_minor'
+              ? (isFr ? 'Penta Min' : 'Min Penta')
+              : targetScaleId === 'blues'
+                ? 'Blues'
+                : (isFr ? targetScale.nameFr : targetScale.nameEn);
+      shortcuts.push({
+        prefix: isFr ? labelFr : labelEn,
+        label: `${this.formatNote(targetRoot, lang)} ${shortScaleName}`,
+        root: targetRoot,
+        scaleId: targetScaleId
+      });
+    };
+
+    const parentMajorOffsets: Record<string, number> = {
+      dorian: -2,
+      phrygian: -4,
+      lydian: -5,
+      mixolydian: -7,
+      locrian: -11
+    };
+
+    if (scale.id in parentMajorOffsets) {
+      const parentRoot = this.transposeNote(root, parentMajorOffsets[scale.id], preferFlats);
+      addShortcut('Mêmes notes', 'Same notes', parentRoot, 'major');
+    } else if (scale.id === 'major') {
+      addShortcut('Relatif', 'Relative', this.transposeNote(root, -3, preferFlats), 'natural_minor');
+    } else if (scale.id === 'natural_minor') {
+      addShortcut('Relatif', 'Relative', this.transposeNote(root, 3, preferFlats), 'major');
+    } else if (scale.id === 'harmonic_minor' || scale.id === 'melodic_minor') {
+      addShortcut('Base', 'Base', root, 'natural_minor');
+    } else if (scale.id === 'pentatonic_major') {
+      addShortcut('Relatif', 'Relative', this.transposeNote(root, -3, preferFlats), 'pentatonic_minor');
+      addShortcut('Gamme', 'Full scale', root, 'major');
+    } else if (scale.id === 'pentatonic_minor') {
+      addShortcut('+♭5', '+♭5', root, 'blues');
+      addShortcut('Relatif', 'Relative', this.transposeNote(root, 3, preferFlats), 'pentatonic_major');
+    } else if (scale.id === 'blues') {
+      addShortcut('Mode', 'Mode', root, 'dorian');
+    }
+
+    return {
+      mood: isFr ? meta.moodFr : meta.moodEn,
+      usage: isFr ? meta.usageFr : meta.usageEn,
+      examples: meta.examples,
+      stepFormula,
+      charNote,
+      shortcuts
+    };
+  }
+}
+
+export interface ScaleShortcutItem {
+  prefix: string;
+  label: string;
+  root: NoteIdentity;
+  scaleId: string;
+}
+
+export interface ScaleInsight {
+  mood: string;
+  usage: string;
+  examples: string;
+  stepFormula: string;
+  charNote: { index: number; noteLabel: string; intervalLabel: string } | null;
+  shortcuts: ScaleShortcutItem[];
 }
 
 export interface ChordSuggestionItem {
