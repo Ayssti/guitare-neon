@@ -61,6 +61,8 @@ export interface SongMeasure {
   id: string;
   chord: string;        // e.g. "Am7", "D7", "Gmaj7"
   beats: number;        // default 4
+  startSec?: number;    // exact tracked audio start time (seconds)
+  endSec?: number;      // exact tracked audio end time (seconds)
   keyRoot?: string;     // optional modulation e.g. "G", "Bb"
   keyScaleId?: string;  // optional scale id e.g. "major", "harmonic_minor"
   section?: string;     // e.g. "A", "Refrain", "Pont"
@@ -81,6 +83,7 @@ export interface Song {
   audioFileName?: string;
   audioDuration?: number;
   audioOffsetSec?: number;
+  audioBaseOffsetSec?: number;
   audioOriginalBpm?: number;
 }
 

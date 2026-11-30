@@ -1,4 +1,4 @@
-const CACHE_NAME = 'guitare-neon-v2';
+const CACHE_NAME = 'guitare-neon-v4';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   // Navigation requests: network-first with offline fallback to cached index.html
   if (req.mode === 'navigate') {

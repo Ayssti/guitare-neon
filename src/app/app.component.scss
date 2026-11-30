@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at 50% -10%, rgba(42, 161, 152, 0.08), transparent 55%), var(--base03);
+  background: radial-gradient(ellipse at 50% -10%, var(--accent-glow), transparent 55%), var(--base03);
 }
 
 .main-content {
@@ -41,7 +41,7 @@
   }
 
   &.active {
-    background: rgba(42, 161, 152, 0.2);
+    background: rgba(var(--accent-rgb), 0.2);
     border-color: var(--cyan);
     color: var(--cyan);
   }

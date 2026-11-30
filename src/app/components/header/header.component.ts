@@ -15,6 +15,7 @@ export class HeaderComponent {
   readonly tunings = input<TuningDefinition[]>([]);
   readonly selectedTuningId = input<string>('standard');
   readonly leftHanded = input<boolean>(false);
+  readonly theme = input<'solarized' | 'rosewood'>('solarized');
   readonly activeTab = input<'explorer' | 'songs'>('explorer');
 
   readonly langChange = output<NotationLang>();
@@ -22,9 +23,14 @@ export class HeaderComponent {
   readonly instrumentModeChange = output<InstrumentMode>();
   readonly tuningChange = output<string>();
   readonly leftHandedChange = output<boolean>();
+  readonly themeChange = output<'solarized' | 'rosewood'>();
   readonly tabChange = output<'explorer' | 'songs'>();
 
   readonly isDesktop = '__TAURI_INTERNALS__' in window;
+
+  toggleTheme(): void {
+    this.themeChange.emit(this.theme() === 'solarized' ? 'rosewood' : 'solarized');
+  }
 
   onTuningSelect(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;

@@ -103,6 +103,10 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'player.calibration': '⚙ Sync',
     'player.calibrationTip': 'Réglage de la synchronisation et ré-analyse audio',
     'player.offsetLabel': 'Décalage 1er temps (s) :',
+    'player.nudgeMinusBeat': '−1 temps',
+    'player.nudgePlusBeat': '+1 temps',
+    'player.setBar1Here': 'Temps 1 ici',
+    'player.setBar1Tip': 'Définir la position de lecture actuelle comme début de la mesure 1',
     'player.offsetTip': 'Décalage du premier temps en secondes',
     'player.redetectBpm': '↻ Re-détecter (ce BPM)',
     'player.redetectFull': '↻ Analyse auto complète',
@@ -241,6 +245,9 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
 
     'header.leftHanded': 'Gaucher',
     'header.leftHandedTip': 'Inverser le manche et les diagrammes pour gaucher',
+    'header.themeTitle': 'Thème visuel',
+    'header.themeSolarized': 'Thème Dark Solarized',
+    'header.themeRosewood': 'Thème Palissandre (sombre & chaud)',
 
     'vl.btn': 'Voice Leading',
     'vl.tip': 'Choisit automatiquement le voicing / la triade le plus proche au changement d\'accord',
@@ -283,7 +290,21 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'onb.jsonDesc': 'Restaurez une bibliothèque de morceaux exportée depuis GuitareNeon.',
     'onb.step1': 'Importez un MP3 ou créez une grille',
     'onb.step2': 'Suivez le manche, les voicings et degrés romains',
-    'onb.step3': 'Bouclez une section, transposez ou activez le Capo'
+    'onb.step3': 'Bouclez une section, transposez ou activez le Capo',
+
+    // Import YouTube -> MP3
+    'yt.btn': '▶ YouTube',
+    'yt.btnTip': 'Importer une vidéo YouTube en MP3',
+    'yt.badge': 'YouTube → MP3',
+    'yt.cardTitle': '▶ Importer depuis YouTube',
+    'yt.cardDesc': 'Collez une URL YouTube pour la convertir en MP3 et détecter les accords.',
+    'yt.placeholder': 'https://www.youtube.com/watch?v=...',
+    'yt.convertBtn': 'Charger MP3',
+    'yt.convertingStatus': 'Transcodage de la vidéo YouTube en MP3…',
+    'yt.errInvalidUrl': 'URL YouTube invalide.',
+    'yt.errConvert': 'Impossible de convertir cette vidéo YouTube.',
+    'yt.errToolsMissing': 'yt-dlp et ffmpeg sont introuvables. Lancez "npm run setup:youtube" ou installez-les sur cet ordinateur.',
+    'yt.errBrowserUnavailable': 'L\'import YouTube fonctionne en local (npm start) ou dans l\'app Desktop. En ligne, importez un fichier MP3.'
   },
   en: {
     // Header
@@ -383,6 +404,10 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'player.calibration': '⚙ Sync',
     'player.calibrationTip': 'Sync offset & audio re-analysis',
     'player.offsetLabel': 'Beat 1 offset (s):',
+    'player.nudgeMinusBeat': '−1 beat',
+    'player.nudgePlusBeat': '+1 beat',
+    'player.setBar1Here': 'Set bar 1 here',
+    'player.setBar1Tip': 'Set the current playback position as the start of measure 1',
     'player.offsetTip': 'First beat offset in seconds',
     'player.redetectBpm': '↻ Re-detect (current BPM)',
     'player.redetectFull': '↻ Full auto analysis',
@@ -521,6 +546,9 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
 
     'header.leftHanded': 'Lefty',
     'header.leftHandedTip': 'Mirror fretboard and chord diagrams for left-handed players',
+    'header.themeTitle': 'Color theme',
+    'header.themeSolarized': 'Dark Solarized theme',
+    'header.themeRosewood': 'Warm Rosewood (dark brown) theme',
 
     'vl.btn': 'Voice Leading',
     'vl.tip': 'Automatically select the closest chord voicing / triad on chord changes',
@@ -563,7 +591,21 @@ const TRANSLATIONS: Record<UiLang, Record<string, string>> = {
     'onb.jsonDesc': 'Restore a previously exported GuitareNeon song collection.',
     'onb.step1': 'Import an MP3 or create a chart',
     'onb.step2': 'Follow synced fretboard, voicings & Roman degrees',
-    'onb.step3': 'Loop sections, transpose or enable Virtual Capo'
+    'onb.step3': 'Loop sections, transpose or enable Virtual Capo',
+
+    // YouTube -> MP3 import
+    'yt.btn': '▶ YouTube',
+    'yt.btnTip': 'Import a YouTube video as MP3',
+    'yt.badge': 'YouTube → MP3',
+    'yt.cardTitle': '▶ Import from YouTube',
+    'yt.cardDesc': 'Paste a YouTube URL to convert it to MP3 and detect chords automatically.',
+    'yt.placeholder': 'https://www.youtube.com/watch?v=...',
+    'yt.convertBtn': 'Load MP3',
+    'yt.convertingStatus': 'Transcoding YouTube video to MP3…',
+    'yt.errInvalidUrl': 'Invalid YouTube URL.',
+    'yt.errConvert': 'Could not convert this YouTube video.',
+    'yt.errToolsMissing': 'yt-dlp and ffmpeg were not found. Run "npm run setup:youtube" or install them on this computer.',
+    'yt.errBrowserUnavailable': 'YouTube import is available in local mode (npm start) or the Desktop app. On the online web version, import an MP3 file.'
   }
 };
 

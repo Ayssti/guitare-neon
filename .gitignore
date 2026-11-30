@@ -9,6 +9,7 @@ out-tsc/
 # Builds Rust / Tauri (le dossier dist/ est volontairement conservé)
 src-tauri/target/
 src-tauri/gen/schemas/
+src-tauri/binaries/
 release/
 
 # Logs

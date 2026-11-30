@@ -1,7 +1,7 @@
 .library-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 22, 28, 0.72);
+  background: var(--backdrop-bg);
   backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
@@ -241,8 +241,8 @@
   padding: 8px 10px;
   margin-top: -2px;
   border-radius: var(--radius-sm);
-  background: rgba(0, 43, 54, 0.9);
-  border: 1px solid rgba(42, 161, 152, 0.35);
+  background: var(--surface-translucent);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
 
   input {
     flex: 1;

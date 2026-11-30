@@ -32,6 +32,16 @@
           <input type="file" accept=".mp3,audio/mpeg,audio/*" (change)="importMp3($event)" [disabled]="isAnalyzing()" hidden>
         </label>
 
+        <button
+          type="button"
+          class="onb-action youtube"
+          (click)="openYoutubeModal()"
+          [disabled]="isAnalyzing()">
+          <span class="act-badge">{{ i18n.t('yt.badge') }}</span>
+          <strong>{{ i18n.t('yt.cardTitle') }}</strong>
+          <span class="act-desc">{{ i18n.t('yt.cardDesc') }}</span>
+        </button>
+
         <button type="button" class="onb-action warm" (click)="createNewSong()" [disabled]="isAnalyzing()">
           <span class="act-badge">{{ i18n.t('onb.chartBadge') }}</span>
           <strong>{{ i18n.t('onb.chartTitle') }}</strong>
@@ -72,6 +82,15 @@
         {{ i18n.t('player.importMp3') }}
         <input type="file" accept=".mp3,audio/mpeg,audio/*" (change)="importMp3($event)" [disabled]="isAnalyzing()" hidden>
       </label>
+
+      <button
+        type="button"
+        class="btn-yt"
+        (click)="openYoutubeModal()"
+        [disabled]="isAnalyzing()"
+        [title]="i18n.t('yt.btnTip')">
+        {{ i18n.t('yt.btn') }}
+      </button>
     </div>
 
     <div class="top-right-actions">
@@ -347,15 +366,33 @@
 
       @if (showMp3Calibration()) {
         <div class="mp3-sync-row">
-          <label class="offset-field" [title]="i18n.t('player.offsetTip')">
-            {{ i18n.t('player.offsetLabel') }}
-            <input
-              type="number"
-              min="0"
-              step="0.05"
-              [(ngModel)]="activeSong().audioOffsetSec"
-              (ngModelChange)="onOffsetChange()">
-          </label>
+          <div class="offset-controls">
+            <label class="offset-field" [title]="i18n.t('player.offsetTip')">
+              {{ i18n.t('player.offsetLabel') }}
+              <input
+                type="number"
+                min="0"
+                step="0.05"
+                [(ngModel)]="activeSong().audioOffsetSec"
+                (ngModelChange)="onOffsetChange()">
+            </label>
+            <div class="offset-nudge-group">
+              <button type="button" class="btn-tiny" (click)="nudgeOffsetBeats(-1)" [disabled]="isAnalyzing()">
+                {{ i18n.t('player.nudgeMinusBeat') }}
+              </button>
+              <button type="button" class="btn-tiny" (click)="nudgeOffsetBeats(1)" [disabled]="isAnalyzing()">
+                {{ i18n.t('player.nudgePlusBeat') }}
+              </button>
+              <button
+                type="button"
+                class="btn-tiny"
+                (click)="setOffsetToCurrentTime()"
+                [disabled]="isAnalyzing() || !hasAudioLoaded()"
+                [title]="i18n.t('player.setBar1Tip')">
+                {{ i18n.t('player.setBar1Here') }}
+              </button>
+            </div>
+          </div>
 
           <div class="mp3-actions">
             <button type="button" class="btn-sync" (click)="reanalyzeCurrentAudio(true)" [disabled]="isAnalyzing()">
@@ -653,6 +690,50 @@
   }
   }
 </section>
+
+<!-- Popup Import YouTube -->
+@if (showYoutubeImport()) {
+  <div class="yt-modal-backdrop" (click)="closeYoutubeModal()">
+    <div class="yt-modal" (click)="$event.stopPropagation()">
+      <div class="yt-modal-header">
+        <h3>{{ i18n.t('yt.cardTitle') }}</h3>
+        <button type="button" class="btn-modal-close" (click)="closeYoutubeModal()" [disabled]="isAnalyzing()">✕</button>
+      </div>
+
+      <div class="yt-modal-body">
+        <div class="yt-input-row">
+          <input
+            type="url"
+            class="yt-url-input"
+            [ngModel]="youtubeUrl()"
+            (ngModelChange)="youtubeUrl.set($event); youtubeError.set('')"
+            (keydown.enter)="parsedYoutubeId() && !isAnalyzing() ? importFromYoutube() : null"
+            [placeholder]="i18n.t('yt.placeholder')"
+            [disabled]="isAnalyzing()"
+            autofocus>
+          <button
+            type="button"
+            class="btn-yt-go"
+            (click)="importFromYoutube()"
+            [disabled]="isAnalyzing() || !parsedYoutubeId()">
+            {{ i18n.t('yt.convertBtn') }}
+          </button>
+        </div>
+
+        @if (isAnalyzing()) {
+          <div class="yt-modal-loader">
+            <span class="yt-spinner"></span>
+            <span>{{ analysisStatus() }}</span>
+          </div>
+        }
+
+        @if (youtubeError()) {
+          <p class="yt-modal-error">{{ youtubeError() }}</p>
+        }
+      </div>
+    </div>
+  </div>
+}
 
 <!-- Bibliothèque de morceaux -->
 @if (showLibrary()) {

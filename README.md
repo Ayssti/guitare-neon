@@ -110,12 +110,14 @@ npm run tauri:dev
 
 | Command | Description |
 | --- | --- |
-| `npm start` | Start the Angular dev server at `http://localhost:4200` |
+| `npm start` | Start Angular dev server (`http://localhost:4200`) + local YouTube→MP3 API |
+| `npm run setup:youtube` | Download standalone `yt-dlp` & `ffmpeg` binaries into `src-tauri/binaries/` |
 | `npm run build` | Build the production web bundle into `dist/guitare-neon` |
 | `npm run build:gh-pages` | Build the production bundle configured for GitHub Pages (`/guitare-neon/`) |
 | `npm run lint` | Run ESLint across `src/**/*.{ts,html}` |
 | `npm run tauri:dev` | Run Angular dev server inside the Tauri 2 desktop window |
 | `npm run tauri:build` | Build optimized native desktop installers into `src-tauri/target/release/bundle/` |
+| `npm run tauri:build:bundled` | Build desktop installers with bundled `yt-dlp` & `ffmpeg` sidecars (run `setup:youtube` first) |
 
 ---
 
@@ -123,7 +125,7 @@ npm run tauri:dev
 
 - **Frontend**: Angular 22 (Zoneless change detection, Signals, Standalone components, native `@if` / `@for` control flow) & TypeScript 6
 - **Desktop**: Tauri 2 (Rust + native OS WebView — tiny binary & low memory footprint)
-- **Audio & Storage**: Web Audio API, custom FFT/chroma/Viterbi MP3 analyzer, real-time pitch shifter, IndexedDB & `localStorage`
+- **Audio & AI Analysis**: Web Audio API, in-browser ONNX Runtime Web (WASM) running **CREMA** (ISMIR 2017, BSD-2-Clause, 170-chord recognition) & **LinkSeg** (ISMIR 2024, CC-BY 4.0, song structure analysis) with pure-DSP fallback, real-time pitch shifter, IndexedDB & `localStorage` (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md))
 - **CI/CD & Quality**: GitHub Actions (GitHub Pages), ESLint 10 + `typescript-eslint` + `angular-eslint`
 
 <details>

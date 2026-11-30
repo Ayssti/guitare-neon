@@ -42,7 +42,7 @@
     display: inline-block;
 
     &.root { background: var(--red); }
-    &.third { background: var(--cyan); }
+    &.third { background: var(--role-third); }
     &.fifth { background: var(--yellow); }
     &.seventh { background: var(--violet); }
     &.extension { background: var(--magenta); }
@@ -100,7 +100,7 @@
 
 .fretboard-grid {
   min-width: 980px;
-  background: #042028;
+  background: var(--fretboard-bg);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 8px 10px 12px 6px;
@@ -145,16 +145,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-right: 2px solid #2b4d57;
+  border-right: 2px solid var(--fret-wire);
   cursor: pointer;
 
   &:hover {
-    background: rgba(42, 161, 152, 0.1);
+    background: rgba(var(--accent-rgb), 0.12);
   }
 
   &.nut-cell {
     border-right: 5px solid var(--base2);
-    background: rgba(0, 43, 54, 0.65);
+    background: var(--nut-bg);
   }
 
   &.dimmed {
@@ -166,7 +166,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  background: linear-gradient(90deg, #5c767e, #8da3a8);
+  background: linear-gradient(90deg, var(--string-wire-start), var(--string-wire-end));
   pointer-events: none;
   z-index: 1;
 }
@@ -202,7 +202,7 @@
   }
 
   &[data-role='root'] { background: var(--red); }
-  &[data-role='third'] { background: var(--cyan); }
+  &[data-role='third'] { background: var(--role-third); }
   &[data-role='fifth'] { background: var(--yellow); color: var(--base03); }
   &[data-role='seventh'] { background: var(--violet); }
   &[data-role='extension'] { background: var(--magenta); }
@@ -289,7 +289,7 @@
 
   .fret-cell {
     border-right: none;
-    border-left: 2px solid #2b4d57;
+    border-left: 2px solid var(--fret-wire);
 
     &.nut-cell {
       border-left: 5px solid var(--base2);

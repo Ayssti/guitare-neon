@@ -6,12 +6,14 @@
     [tunings]="theory.tunings"
     [selectedTuningId]="selectedTuningId()"
     [leftHanded]="leftHanded()"
+    [theme]="theme()"
     [activeTab]="activeTab()"
     (langChange)="lang.set($event)"
     (displayModeChange)="displayMode.set($event)"
     (instrumentModeChange)="onInstrumentModeChange($event)"
     (tuningChange)="selectedTuningId.set($event)"
     (leftHandedChange)="onLeftHandedChange($event)"
+    (themeChange)="onThemeChange($event)"
     (tabChange)="onTabChange($event)">
   </app-header>
 

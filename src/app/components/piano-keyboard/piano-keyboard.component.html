@@ -36,7 +36,7 @@
             [attr.height]="key.height"
             rx="4"
             [attr.fill]="key.inVoicing ? '#f5eed8' : '#e6dfd0'"
-            [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : '#073642'"
+            [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : 'var(--piano-key-stroke)'"
             [attr.stroke-width]="key.inVoicing ? 2.5 : 1.2" />
 
           @if (key.octaveMark) {
@@ -96,8 +96,8 @@
             [attr.width]="key.width"
             [attr.height]="key.height"
             rx="3.5"
-            [attr.fill]="key.inVoicing ? '#154452' : '#002b36'"
-            [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : '#001a21'"
+            [attr.fill]="key.inVoicing ? 'var(--piano-black-active)' : 'var(--piano-black)'"
+            [attr.stroke]="key.inVoicing ? getRoleColor(key.role) : 'var(--piano-black-stroke)'"
             [attr.stroke-width]="key.inVoicing ? 2.2 : 1.2" />
 
           @if (key.isPreviewTarget) {

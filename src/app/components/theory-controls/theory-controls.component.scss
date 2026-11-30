@@ -19,7 +19,7 @@
 
   &.panel-scale {
     border-top-color: var(--cyan);
-    background: linear-gradient(180deg, rgba(42, 161, 152, 0.065) 0%, var(--base02) 48%);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.08) 0%, var(--base02) 48%);
   }
 
   &.panel-chord {
@@ -63,7 +63,7 @@
   display: inline-block;
   flex-shrink: 0;
 
-  &.dot-cyan { background: var(--cyan); box-shadow: 0 0 6px rgba(42, 161, 152, 0.6); }
+  &.dot-cyan { background: var(--cyan); box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.6); }
   &.dot-yellow { background: var(--yellow); box-shadow: 0 0 6px rgba(181, 137, 0, 0.6); }
   &.dot-violet { background: var(--violet); box-shadow: 0 0 6px rgba(108, 113, 196, 0.65); }
 }
@@ -91,8 +91,8 @@
   padding: 5px 12px;
   font-size: 0.8rem;
   font-weight: 600;
-  background: rgba(42, 161, 152, 0.14);
-  border-color: rgba(42, 161, 152, 0.45);
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.45);
   color: var(--cyan);
 
   &:hover {

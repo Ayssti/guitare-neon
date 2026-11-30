@@ -25,7 +25,7 @@
             [attr.height]="k.height"
             rx="2"
             [attr.fill]="k.active ? k.color : '#e6dfd0'"
-            stroke="#073642"
+            stroke="var(--piano-key-stroke)"
             stroke-width="0.9" />
         }
         @for (k of miniBlackKeys(); track k.midi) {
@@ -35,8 +35,8 @@
             [attr.width]="k.width"
             [attr.height]="k.height"
             rx="1.5"
-            [attr.fill]="k.active ? k.color : '#002b36'"
-            stroke="#001a21"
+            [attr.fill]="k.active ? k.color : 'var(--piano-black)'"
+            stroke="var(--piano-black-stroke)"
             stroke-width="0.8" />
         }
       </svg>

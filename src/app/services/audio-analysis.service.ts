@@ -1,6 +1,14 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { SongMeasure } from '../models/music.models';
 import { UiLang } from './i18n.service';
+import {
+  CREMA_LABELS,
+  CremaNeuralOutput,
+  CremaQuality,
+  LinkSegLabel,
+  NeuralAudioAnalysisService,
+  NeuralStructureSegment
+} from './neural-audio-analysis.service';
 
 export interface AudioAnalysisOptions {
   fixedBpm?: number;
@@ -45,6 +53,8 @@ const FLAT_MINOR_KEYS = new Set([0, 2, 3, 5, 7, 10]);
 
 @Injectable({ providedIn: 'root' })
 export class AudioAnalysisService {
+  private readonly neural = inject(NeuralAudioAnalysisService);
+
   // FFT 8192 à ~11025 Hz -> ~1.35 Hz/bin : résout proprement chaque demi-ton de la basse dès 41 Hz (Mi1)
   private readonly fftSize = 8192;
   private readonly hannWindow = this.buildHannWindow(this.fftSize);
@@ -67,13 +77,76 @@ export class AudioAnalysisService {
     }
 
     const duration = audioBuffer.duration;
-    const { samples, sampleRate } = this.downsampleToMono(audioBuffer, 11025);
+    const mono44k = this.extractMonoAtRate(audioBuffer, 44100);
+    const mono22k = this.downsampleBy2(mono44k);
+    const mono11k = this.downsampleBy2(mono22k);
 
-    return this.analyzeMonoSamples(samples, sampleRate, duration, {
-      ...options,
+    report(isFr ? 'Détection du tempo (BPM) et du premier temps…' : 'Detecting tempo (BPM) and first beat…');
+    await this.yieldToUi();
+
+    const tempoInfo = this.detectTempoAndOffset(mono11k, 11025, options.fixedBpm);
+    const exactBpm = options.fixedBpm ? options.fixedBpm : tempoInfo.exactBpm;
+    const bpm = Math.round(exactBpm);
+    const offsetSec = options.fixedOffsetSec !== undefined ? options.fixedOffsetSec : tempoInfo.offsetSec;
+
+    // Try ONNX Deep Learning pipeline (CREMA chords + LinkSeg structure), fallback seamlessly to DSP
+    try {
+      const neuralResult = await this.analyzeWithNeuralModels(
+        mono44k,
+        mono22k,
+        duration,
+        exactBpm,
+        offsetSec,
+        options.fixedOffsetSec !== undefined,
+        tempoInfo.onset,
+        tempoInfo.envRate,
+        beatsPerMeasure,
+        report,
+        isFr,
+        options.fixedKeyRoot,
+        options.fixedScaleId
+      );
+
+      return {
+        bpm: Math.round(neuralResult.exactBpm),
+        exactBpm: Math.round(neuralResult.exactBpm * 100) / 100,
+        duration,
+        offsetSec: neuralResult.offsetSec,
+        keyRoot: neuralResult.keyRoot,
+        scaleId: neuralResult.scaleId,
+        measures: neuralResult.measures
+      };
+    } catch (err) {
+      console.warn('[AudioAnalysis] ONNX neural pipeline unavailable, falling back to DSP:', err);
+    }
+
+    report(isFr ? 'Analyse basse + harmonique et détection des accords…' : 'Bass & harmonic analysis and chord detection…');
+    await this.yieldToUi();
+
+    const { keyRoot, scaleId, measures } = await this.detectKeyAndChords(
+      mono11k,
+      11025,
+      duration,
+      exactBpm,
+      offsetSec,
       beatsPerMeasure,
-      onProgress: report
-    });
+      tempoInfo.onset,
+      tempoInfo.envRate,
+      report,
+      isFr,
+      options.fixedKeyRoot,
+      options.fixedScaleId
+    );
+
+    return {
+      bpm,
+      exactBpm: Math.round(exactBpm * 10) / 10,
+      duration,
+      offsetSec,
+      keyRoot,
+      scaleId,
+      measures
+    };
   }
 
   /**
@@ -130,33 +203,1155 @@ export class AudioAnalysisService {
     return new Promise(resolve => setTimeout(resolve, 0));
   }
 
-  private downsampleToMono(buffer: AudioBuffer, targetRate: number): { samples: Float32Array; sampleRate: number } {
+  private extractMonoAtRate(buffer: AudioBuffer, targetRate: number): Float32Array {
     const numChannels = buffer.numberOfChannels;
     const srcLen = buffer.length;
     const srcRate = buffer.sampleRate;
-    const factor = Math.max(1, Math.round(srcRate / targetRate));
-    const dstLen = Math.floor(srcLen / factor);
-    const mono = new Float32Array(dstLen);
 
     const channels: Float32Array[] = [];
     for (let c = 0; c < numChannels; c++) {
       channels.push(buffer.getChannelData(c));
     }
 
-    const invFactorChannels = 1 / (factor * numChannels);
-    for (let i = 0; i < dstLen; i++) {
-      const base = i * factor;
-      let sum = 0;
-      for (let k = 0; k < factor; k++) {
-        const idx = base + k;
-        for (let c = 0; c < numChannels; c++) {
-          sum += channels[c][idx];
-        }
+    const invCh = 1 / numChannels;
+    const monoSrc = new Float32Array(srcLen);
+    if (numChannels === 1) {
+      monoSrc.set(channels[0]);
+    } else {
+      for (let i = 0; i < srcLen; i++) {
+        let sum = 0;
+        for (let c = 0; c < numChannels; c++) sum += channels[c][i];
+        monoSrc[i] = sum * invCh;
       }
-      mono[i] = sum * invFactorChannels;
     }
 
-    return { samples: mono, sampleRate: srcRate / factor };
+    if (Math.abs(srcRate - targetRate) < 1) {
+      return monoSrc;
+    }
+
+    const ratio = targetRate / srcRate;
+    const outLen = Math.max(1, Math.round(srcLen * ratio));
+    const resampled = new Float32Array(outLen);
+    const invRatio = srcRate / targetRate;
+    for (let i = 0; i < outLen; i++) {
+      const pos = i * invRatio;
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, srcLen - 1);
+      const frac = pos - i0;
+      resampled[i] = monoSrc[i0] * (1 - frac) + monoSrc[i1] * frac;
+    }
+    return resampled;
+  }
+
+  private downsampleBy2(samples: Float32Array): Float32Array {
+    const dstLen = Math.floor(samples.length / 2);
+    const out = new Float32Array(dstLen);
+    for (let i = 0; i < dstLen; i++) {
+      out[i] = 0.5 * (samples[i * 2] + samples[i * 2 + 1]);
+    }
+    return out;
+  }
+
+  private async analyzeWithNeuralModels(
+    mono44k: Float32Array,
+    mono22k: Float32Array,
+    duration: number,
+    initialExactBpm: number,
+    initialOffsetSec: number,
+    isFixedOffset: boolean,
+    onset: Float32Array,
+    envRate: number,
+    beatsPerMeasure: number,
+    report: (status: string) => void,
+    isFr: boolean,
+    fixedKeyRoot?: string,
+    fixedScaleId?: string
+  ): Promise<{ keyRoot: string; scaleId: string; exactBpm: number; offsetSec: number; measures: SongMeasure[] }> {
+    report(isFr ? 'Analyse neuronale des accords (CREMA)…' : 'Neural chord recognition (CREMA)…');
+    await this.yieldToUi();
+    const crema = await this.neural.analyzeChordsNeural(mono44k);
+
+    interface BarBound {
+      startSec: number;
+      midSec: number;
+      endSec: number;
+    }
+
+    let beatTimes: number[];
+    let barBounds: BarBound[];
+    let exactBpm = initialExactBpm;
+    let offsetSec = initialOffsetSec;
+
+    if (isFixedOffset) {
+      const beatSec = 60 / exactBpm;
+      const measureDur = beatSec * beatsPerMeasure;
+      const count = Math.max(1, Math.min(200, Math.round(Math.max(measureDur, duration - offsetSec) / measureDur)));
+      beatTimes = [];
+      for (let t = Math.max(0, offsetSec); t < duration; t += beatSec) beatTimes.push(t);
+      barBounds = [];
+      for (let m = 0; m < count; m++) {
+        const startSec = offsetSec + m * measureDur;
+        const endSec = Math.min(duration, startSec + measureDur);
+        barBounds.push({ startSec, midSec: startSec + (endSec - startSec) * 0.5, endSec });
+      }
+    } else {
+      // Dynamic Programming Beat Tracker (Ellis 2007) over onset + CREMA harmonic flux:
+      // tracks real tempo drift across the whole song so measures never drift out of sync!
+      const tracked = this.trackBeatsDynamic(onset, envRate, crema, initialExactBpm, initialOffsetSec, duration);
+      if (tracked.beats.length >= beatsPerMeasure * 2) {
+        beatTimes = tracked.beats;
+        exactBpm = tracked.medianBpm;
+        const downbeatPhase = this.selectDownbeatPhaseOnBeats(crema, beatTimes, beatsPerMeasure, duration, onset, envRate);
+        const avgBeatSec = 60 / exactBpm;
+        barBounds = [];
+        for (let b = downbeatPhase; b < beatTimes.length && barBounds.length < 200; b += beatsPerMeasure) {
+          const startSec = beatTimes[b];
+          const midIdx = b + Math.floor(beatsPerMeasure / 2);
+          const endIdx = b + beatsPerMeasure;
+          const endSec = endIdx < beatTimes.length
+            ? beatTimes[endIdx]
+            : Math.min(duration, startSec + avgBeatSec * beatsPerMeasure);
+          if (endSec - startSec < avgBeatSec * 1.2) break;
+          const midSec = midIdx < beatTimes.length && beatTimes[midIdx] < endSec
+            ? beatTimes[midIdx]
+            : startSec + (endSec - startSec) * 0.5;
+          barBounds.push({ startSec, midSec, endSec });
+        }
+        offsetSec = barBounds.length > 0 ? Math.max(0, Math.round(barBounds[0].startSec * 100) / 100) : initialOffsetSec;
+      } else {
+        const beatSec = 60 / exactBpm;
+        const measureDur = beatSec * beatsPerMeasure;
+        offsetSec = this.refineDownbeatOffsetWithCrema(
+          crema,
+          initialOffsetSec,
+          beatSec,
+          beatsPerMeasure,
+          duration,
+          onset,
+          envRate
+        );
+        const count = Math.max(1, Math.min(200, Math.round(Math.max(measureDur, duration - offsetSec) / measureDur)));
+        beatTimes = [];
+        for (let t = Math.max(0, offsetSec); t < duration; t += beatSec) beatTimes.push(t);
+        barBounds = [];
+        for (let m = 0; m < count; m++) {
+          const startSec = offsetSec + m * measureDur;
+          const endSec = Math.min(duration, startSec + measureDur);
+          barBounds.push({ startSec, midSec: startSec + (endSec - startSec) * 0.5, endSec });
+        }
+      }
+    }
+
+    const measureCount = barBounds.length;
+
+    const detectedKey = fixedKeyRoot && fixedScaleId
+      ? this.resolveFixedKey(fixedKeyRoot, fixedScaleId)
+      : this.estimateKeyFromNeural(crema);
+
+    const preferFlats = detectedKey.scaleId === 'natural_minor'
+      ? FLAT_MINOR_KEYS.has(detectedKey.rootPc)
+      : FLAT_MAJOR_KEYS.has(detectedKey.rootPc);
+
+    // Build half-measure & full-measure log-likelihoods over the 168 playable CREMA classes
+    const validClassIndices: number[] = [];
+    for (let c = 0; c < CREMA_LABELS.length; c++) {
+      if (!CREMA_LABELS[c].isNoChord && !CREMA_LABELS[c].isUnknown) {
+        validClassIndices.push(c);
+      }
+    }
+    const numValid = validClassIndices.length; // 168
+    const priors = this.buildNeuralChordPriors(validClassIndices, detectedKey.rootPc, detectedKey.scaleId);
+    const nIdx = CREMA_LABELS.findIndex(l => l.isNoChord);
+
+    const halfCount = measureCount * 2;
+    const halfScores: Float32Array[] = [];
+    const fullScores: Float32Array[] = [];
+    const measureChromas: Float32Array[] = [];
+    const measureEnergies: number[] = [];
+
+    const avgTag = new Float32Array(170);
+    const avgRoot = new Float32Array(12);
+    const avgBass = new Float32Array(12);
+
+    const scoreWindow = (tStart: number, tEnd: number): { scores: Float32Array; chroma: Float32Array; confidence: number } => {
+      const span = Math.max(0.05, tEnd - tStart);
+      const innerStart = tStart + span * 0.08;
+      const innerEnd = tEnd - span * 0.08;
+      const f0 = Math.max(0, Math.round(innerStart * crema.frameRate));
+      const f1 = Math.min(crema.numFrames, Math.max(f0 + 1, Math.round(innerEnd * crema.frameRate)));
+
+      avgTag.fill(0);
+      avgRoot.fill(0);
+      avgBass.fill(0);
+      const chroma = new Float32Array(12);
+      let weightSum = 0;
+
+      for (let f = f0; f < f1; f++) {
+        const tagBase = f * 170;
+        const pitchBase = f * 12;
+        const rootBase = f * 13;
+        const bassBase = f * 13;
+        const noChordP = nIdx >= 0 ? crema.chordTag[tagBase + nIdx] : 0;
+        const w = Math.max(0.04, 1 - noChordP * 0.85);
+        weightSum += w;
+
+        for (let pc = 0; pc < 12; pc++) {
+          chroma[pc] += crema.chordPitch[pitchBase + pc] * w;
+          avgRoot[pc] += crema.chordRoot[rootBase + pc] * w;
+          avgBass[pc] += crema.chordBass[bassBase + pc] * w;
+        }
+        for (let c = 0; c < 170; c++) {
+          avgTag[c] += crema.chordTag[tagBase + c] * w;
+        }
+      }
+
+      const invW = weightSum > 0 ? 1 / weightSum : 1;
+      for (let pc = 0; pc < 12; pc++) {
+        chroma[pc] *= invW;
+        avgRoot[pc] *= invW;
+        avgBass[pc] *= invW;
+      }
+
+      // Log of mean probabilities (robust against single noisy vocal/transient frames)
+      const scores = new Float32Array(numValid);
+      for (let k = 0; k < numValid; k++) {
+        const cls = validClassIndices[k];
+        const info = CREMA_LABELS[cls];
+        const pTag = Math.max(1e-5, avgTag[cls] * invW);
+        const pRoot = Math.max(1e-4, avgRoot[info.rootPc]);
+        const pBass = Math.max(1e-4, avgBass[info.rootPc]);
+        scores[k] = Math.log(pTag) + 0.18 * Math.log(pRoot) + 0.08 * Math.log(pBass) + priors[k];
+      }
+
+      const avgActive = f1 > f0 ? weightSum / (f1 - f0) : 0;
+      return { scores, chroma, confidence: avgActive };
+    };
+
+    for (let m = 0; m < measureCount; m++) {
+      const bar = barBounds[m];
+      const full = scoreWindow(bar.startSec, bar.endSec);
+      const firstHalf = scoreWindow(bar.startSec, bar.midSec);
+      const secondHalf = scoreWindow(bar.midSec, bar.endSec);
+
+      fullScores.push(full.scores);
+      halfScores.push(firstHalf.scores, secondHalf.scores);
+      measureChromas.push(full.chroma);
+      measureEnergies.push(full.confidence);
+    }
+
+    // Viterbi decoding over half-measure sequence for smooth harmonic progression
+    const dp = new Float32Array(numValid);
+    const nextDp = new Float32Array(numValid);
+    const backptr: Int16Array[] = [];
+
+    for (let k = 0; k < numValid; k++) {
+      dp[k] = halfScores[0][k];
+    }
+
+    for (let s = 1; s < halfCount; s++) {
+      const bp = new Int16Array(numValid);
+      const isSecondHalfOfBar = s % 2 === 1;
+      // Stronger stickiness within the same measure than across barlines
+      const sameChordBonus = isSecondHalfOfBar ? 0.78 : 0.28;
+      const sameRootBonus = isSecondHalfOfBar ? 0.30 : 0.10;
+
+      let globalBestScore = -Infinity;
+      let globalBestIdx = 0;
+      for (let prev = 0; prev < numValid; prev++) {
+        if (dp[prev] > globalBestScore) {
+          globalBestScore = dp[prev];
+          globalBestIdx = prev;
+        }
+      }
+
+      const bestByRoot = new Float32Array(12).fill(-Infinity);
+      const bestIdxByRoot = new Int16Array(12).fill(0);
+      for (let prev = 0; prev < numValid; prev++) {
+        const rpc = CREMA_LABELS[validClassIndices[prev]].rootPc;
+        if (dp[prev] > bestByRoot[rpc]) {
+          bestByRoot[rpc] = dp[prev];
+          bestIdxByRoot[rpc] = prev;
+        }
+      }
+
+      const emit = halfScores[s];
+      for (let cur = 0; cur < numValid; cur++) {
+        let bestPrevScore = globalBestScore;
+        let bestPrev = globalBestIdx;
+
+        const curRoot = CREMA_LABELS[validClassIndices[cur]].rootPc;
+        const rootCandidate = bestByRoot[curRoot] + sameRootBonus;
+        if (rootCandidate > bestPrevScore) {
+          bestPrevScore = rootCandidate;
+          bestPrev = bestIdxByRoot[curRoot];
+        }
+
+        const selfCandidate = dp[cur] + sameChordBonus;
+        if (selfCandidate > bestPrevScore) {
+          bestPrevScore = selfCandidate;
+          bestPrev = cur;
+        }
+
+        nextDp[cur] = bestPrevScore + emit[cur];
+        bp[cur] = bestPrev;
+      }
+
+      dp.set(nextDp);
+      backptr.push(bp);
+    }
+
+    const halfPath = new Int16Array(halfCount);
+    let endBest = 0;
+    for (let k = 1; k < numValid; k++) {
+      if (dp[k] > dp[endBest]) endBest = k;
+    }
+    halfPath[halfCount - 1] = endBest;
+    for (let s = halfCount - 2; s >= 0; s--) {
+      halfPath[s] = backptr[s][halfPath[s + 1]];
+    }
+
+    // Decide 1 chord per bar or 2 clean half-bar entries (beats: 2 each)
+    interface BarChordPlan {
+      primaryIdx: number;
+      chords: { symbol: string; beats: number; startSec: number; endSec: number }[];
+    }
+
+    const measureChordIdx = new Int16Array(measureCount);
+    const barPlans: BarChordPlan[] = [];
+    const halfBeats = Math.max(1, Math.floor(beatsPerMeasure / 2));
+    const remBeats = Math.max(1, beatsPerMeasure - halfBeats);
+
+    for (let m = 0; m < measureCount; m++) {
+      const bar = barBounds[m];
+      const k1 = halfPath[m * 2];
+      const k2 = halfPath[m * 2 + 1];
+
+      if (k1 === k2) {
+        measureChordIdx[m] = k1;
+        barPlans.push({
+          primaryIdx: k1,
+          chords: [{
+            symbol: this.formatCremaChord(validClassIndices[k1], preferFlats),
+            beats: beatsPerMeasure,
+            startSec: bar.startSec,
+            endSec: bar.endSec
+          }]
+        });
+        continue;
+      }
+
+      const fScores = fullScores[m];
+      let bestFull = k1;
+      for (let k = 0; k < numValid; k++) {
+        if (fScores[k] > fScores[bestFull]) bestFull = k;
+      }
+
+      const splitScore = 0.5 * (halfScores[m * 2][k1] + halfScores[m * 2 + 1][k2]);
+      const singleScore = fScores[bestFull];
+      const sym1 = this.formatCremaChord(validClassIndices[k1], preferFlats);
+      const sym2 = this.formatCremaChord(validClassIndices[k2], preferFlats);
+
+      if (sym1 !== sym2 && splitScore - singleScore > 0.42) {
+        measureChordIdx[m] = k1;
+        barPlans.push({
+          primaryIdx: k1,
+          chords: [
+            { symbol: sym1, beats: halfBeats, startSec: bar.startSec, endSec: bar.midSec },
+            { symbol: sym2, beats: remBeats, startSec: bar.midSec, endSec: bar.endSec }
+          ]
+        });
+      } else {
+        measureChordIdx[m] = bestFull;
+        barPlans.push({
+          primaryIdx: bestFull,
+          chords: [{
+            symbol: this.formatCremaChord(validClassIndices[bestFull], preferFlats),
+            beats: beatsPerMeasure,
+            startSec: bar.startSec,
+            endSec: bar.endSec
+          }]
+        });
+      }
+    }
+
+    // Neural song structure (LinkSeg ISMIR 2024) using exact tracked beats
+    report(isFr ? 'Analyse neuronale de la structure (LinkSeg)…' : 'Neural song structure analysis (LinkSeg)…');
+    await this.yieldToUi();
+
+    let sectionLabels: Map<number, string>;
+    try {
+      const neuralSegments = await this.neural.analyzeStructureNeural(mono22k, beatTimes, duration);
+      sectionLabels = this.mapLinkSegSectionsToMeasures(
+        neuralSegments,
+        barBounds,
+        isFr
+      );
+      if (sectionLabels.size === 0) {
+        sectionLabels = this.detectSongStructure(measureChromas, measureEnergies, measureChordIdx, isFr);
+      }
+    } catch (structErr) {
+      console.warn('[AudioAnalysis] LinkSeg structure unavailable, using harmonic structure fallback:', structErr);
+      sectionLabels = this.detectSongStructure(measureChromas, measureEnergies, measureChordIdx, isFr);
+    }
+
+    const baseId = `m-nn-${Date.now()}`;
+    const measures: SongMeasure[] = [];
+    for (let m = 0; m < measureCount; m++) {
+      const section = sectionLabels.get(m);
+      const plan = barPlans[m];
+      for (let sub = 0; sub < plan.chords.length; sub++) {
+        const entry = plan.chords[sub];
+        const isFirstOverall = m === 0 && sub === 0;
+        measures.push({
+          id: `${baseId}-${m}-${sub}`,
+          chord: entry.symbol,
+          beats: entry.beats,
+          startSec: Math.round(entry.startSec * 1000) / 1000,
+          endSec: Math.round(entry.endSec * 1000) / 1000,
+          ...(isFirstOverall ? { keyRoot: detectedKey.keyRoot, keyScaleId: detectedKey.scaleId } : {}),
+          ...(sub === 0 && section ? { section } : {})
+        });
+      }
+    }
+
+    return {
+      keyRoot: detectedKey.keyRoot,
+      scaleId: detectedKey.scaleId,
+      exactBpm,
+      offsetSec,
+      measures
+    };
+  }
+
+  /**
+   * Ellis (2007) Dynamic Programming Beat Tracker fused with CREMA harmonic root flux.
+   * Follows real human tempo drift cleanly across the entire song while staying locked near `approxBpm`.
+   */
+  private trackBeatsDynamic(
+    onset: Float32Array,
+    envRate: number,
+    crema: CremaNeuralOutput,
+    approxBpm: number,
+    initialOffsetSec: number,
+    duration: number
+  ): { beats: number[]; medianBpm: number } {
+    const n = onset.length;
+    const period = (60 * envRate) / approxBpm;
+    if (n < Math.ceil(period * 6)) {
+      return { beats: [], medianBpm: approxBpm };
+    }
+
+    // Normalize rhythmic onset envelope
+    let maxOnset = 1e-6;
+    for (let i = 0; i < n; i++) {
+      if (onset[i] > maxOnset) maxOnset = onset[i];
+    }
+    const combined = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      combined[i] = onset[i] / maxOnset;
+    }
+
+    // Project CREMA frame-to-frame root change flux onto the onset timeline (helps drumless intros/breakdowns)
+    if (crema.numFrames > 2) {
+      const crFr = crema.frameRate;
+      const nIdx = CREMA_LABELS.findIndex(l => l.isNoChord);
+      for (let f = 1; f < crema.numFrames; f++) {
+        const noP = nIdx >= 0 ? Math.max(crema.chordTag[f * 170 + nIdx], crema.chordTag[(f - 1) * 170 + nIdx]) : 0;
+        const active = Math.max(0, 1 - noP);
+        if (active < 0.2) continue;
+        let diff = 0;
+        const b1 = f * 13;
+        const b0 = (f - 1) * 13;
+        for (let r = 0; r < 12; r++) diff += Math.abs(crema.chordRoot[b1 + r] - crema.chordRoot[b0 + r]);
+        const flux = Math.min(1, diff * 0.5) * active;
+        const envIdx = Math.round((f / crFr) * envRate);
+        if (envIdx >= 1 && envIdx < n - 1) {
+          combined[envIdx - 1] += flux * 0.2;
+          combined[envIdx] += flux * 0.45;
+          combined[envIdx + 1] += flux * 0.2;
+        }
+      }
+    }
+
+    // Light 3-tap smoothing
+    const smooth = new Float32Array(n);
+    for (let i = 1; i < n - 1; i++) {
+      smooth[i] = 0.25 * combined[i - 1] + 0.5 * combined[i] + 0.25 * combined[i + 1];
+    }
+
+    const minStep = Math.max(4, Math.round(period * 0.68));
+    const maxStep = Math.min(n - 1, Math.round(period * 1.42));
+    const tightness = 140;
+
+    // Precompute transition penalty table for dt in [minStep..maxStep]
+    const pen = new Float32Array(maxStep + 1);
+    for (let dt = minStep; dt <= maxStep; dt++) {
+      const logRatio = Math.log(dt / period);
+      pen[dt] = -tightness * logRatio * logRatio;
+    }
+
+    const startFrame = Math.max(0, Math.floor(Math.max(0, initialOffsetSec - 0.5 * (60 / approxBpm)) * envRate));
+    const cumScore = new Float32Array(n);
+    const backlink = new Int32Array(n).fill(-1);
+
+    for (let t = startFrame; t < n; t++) {
+      const local = smooth[t];
+      const lo = Math.max(startFrame, t - maxStep);
+      const hi = t - minStep;
+      if (hi < lo) {
+        cumScore[t] = local;
+        backlink[t] = -1;
+        continue;
+      }
+
+      let bestVal = -Infinity;
+      let bestPrev = -1;
+      for (let prev = lo; prev <= hi; prev++) {
+        const v = cumScore[prev] + pen[t - prev];
+        if (v > bestVal) {
+          bestVal = v;
+          bestPrev = prev;
+        }
+      }
+
+      if (bestVal > 0) {
+        cumScore[t] = local + bestVal;
+        backlink[t] = bestPrev;
+      } else {
+        cumScore[t] = local;
+        backlink[t] = -1;
+      }
+    }
+
+    // Backtrack from best ending beat near the end of the track
+    const tailStart = Math.max(startFrame, n - Math.ceil(period * 2.5));
+    let endIdx = n - 1;
+    let bestEnd = -Infinity;
+    for (let t = tailStart; t < n; t++) {
+      if (cumScore[t] > bestEnd) {
+        bestEnd = cumScore[t];
+        endIdx = t;
+      }
+    }
+
+    const beatsRev: number[] = [];
+    let cur = endIdx;
+    while (cur >= 0) {
+      const sec = cur / envRate;
+      if (sec <= duration) beatsRev.push(sec);
+      cur = backlink[cur];
+    }
+    beatsRev.reverse();
+
+    if (beatsRev.length < 4) {
+      return { beats: [], medianBpm: approxBpm };
+    }
+
+    // Compute median inter-beat interval for accurate global BPM display
+    const ibis: number[] = [];
+    for (let i = 1; i < beatsRev.length; i++) {
+      const dt = beatsRev[i] - beatsRev[i - 1];
+      if (dt > 0.2 && dt < 1.5) ibis.push(dt);
+    }
+    ibis.sort((a, b) => a - b);
+    const medianIbi = ibis.length > 0 ? ibis[Math.floor(ibis.length / 2)] : 60 / approxBpm;
+    const medianBpm = Math.max(60, Math.min(190, 60 / medianIbi));
+
+    return { beats: beatsRev, medianBpm };
+  }
+
+  /**
+   * Selects which beat phase (`0 .. beatsPerMeasure - 1`) in `beatTimes` corresponds to Beat 1 (downbeat)
+   * using CREMA chord transitions on barlines vs inner beats + intra-bar chord purity + rhythmic accent.
+   */
+  private selectDownbeatPhaseOnBeats(
+    crema: CremaNeuralOutput,
+    beatTimes: number[],
+    beatsPerMeasure: number,
+    duration: number,
+    onset: Float32Array,
+    envRate: number
+  ): number {
+    if (beatTimes.length < beatsPerMeasure * 2 || crema.numFrames < 16) return 0;
+
+    const fr = crema.frameRate;
+    const nIdx = CREMA_LABELS.findIndex(l => l.isNoChord);
+    const vecBefore = new Float32Array(12);
+    const vecAfter = new Float32Array(12);
+
+    const avgRootVec = (t0: number, t1: number, out: Float32Array): number => {
+      out.fill(0);
+      const f0 = Math.max(0, Math.round(t0 * fr));
+      const f1 = Math.min(crema.numFrames, Math.max(f0 + 1, Math.round(t1 * fr)));
+      let wSum = 0;
+      for (let f = f0; f < f1; f++) {
+        const noP = nIdx >= 0 ? crema.chordTag[f * 170 + nIdx] : 0;
+        const w = Math.max(0.02, 1 - noP * 0.9);
+        const rBase = f * 13;
+        for (let r = 0; r < 12; r++) out[r] += crema.chordRoot[rBase + r] * w;
+        wSum += w;
+      }
+      if (wSum > 0) {
+        const inv = 1 / wSum;
+        for (let r = 0; r < 12; r++) out[r] *= inv;
+      }
+      return wSum / Math.max(1, f1 - f0);
+    };
+
+    // Precompute harmonic novelty at every tracked beat index
+    const beatNov = new Float32Array(beatTimes.length);
+    for (let i = 1; i < beatTimes.length - 1; i++) {
+      const t = beatTimes[i];
+      const halfLeft = Math.min(0.6, (t - beatTimes[i - 1]) * 0.55);
+      const halfRight = Math.min(0.6, (beatTimes[i + 1] - t) * 0.55);
+      const a1 = avgRootVec(t - halfLeft, t, vecBefore);
+      const a2 = avgRootVec(t, t + halfRight, vecAfter);
+      const active = Math.min(a1, a2);
+      if (active < 0.15) continue;
+      let l1 = 0;
+      for (let r = 0; r < 12; r++) l1 += Math.abs(vecAfter[r] - vecBefore[r]);
+      beatNov[i] = l1 * 0.5 * active;
+    }
+
+    const tagAvg = new Float32Array(170);
+    let bestPhase = 0;
+    let bestScore = -Infinity;
+
+    for (let phase = 0; phase < beatsPerMeasure; phase++) {
+      let barBoundaryNov = 0;
+      let innerBeatNov = 0;
+      let puritySum = 0;
+      let beat1OnsetSum = 0;
+      let otherOnsetSum = 0;
+      let bars = 0;
+
+      for (let b = phase; b + beatsPerMeasure < beatTimes.length; b += beatsPerMeasure) {
+        const barStart = beatTimes[b];
+        const barEnd = beatTimes[b + beatsPerMeasure];
+        if (barEnd > duration) break;
+
+        if (b > 0) barBoundaryNov += beatNov[b];
+
+        let locInner = 0;
+        let innerW = 0;
+        for (let off = 1; off < beatsPerMeasure; off++) {
+          const w = beatsPerMeasure === 4 && off === 2 ? 0.35 : 1.0;
+          locInner += beatNov[b + off] * w;
+          innerW += w;
+        }
+        innerBeatNov += innerW > 0 ? locInner / innerW : 0;
+
+        // Intra-measure chord purity
+        const span = barEnd - barStart;
+        const f0 = Math.max(0, Math.round((barStart + span * 0.08) * fr));
+        const f1 = Math.min(crema.numFrames, Math.max(f0 + 1, Math.round((barEnd - span * 0.08) * fr)));
+        tagAvg.fill(0);
+        for (let f = f0; f < f1; f++) {
+          const base = f * 170;
+          for (let c = 0; c < 170; c++) tagAvg[c] += crema.chordTag[base + c];
+        }
+        const nf = f1 - f0;
+        if (nf > 0) {
+          let peak = 0;
+          for (let c = 0; c < 170; c++) {
+            if (c === nIdx) continue;
+            const p = tagAvg[c] / nf;
+            if (p > peak) peak = p;
+          }
+          puritySum += peak;
+        }
+
+        if (onset.length > 0) {
+          const o1 = Math.round(barStart * envRate);
+          if (o1 >= 1 && o1 < onset.length - 1) {
+            beat1OnsetSum += onset[o1] + 0.5 * (onset[o1 - 1] + onset[o1 + 1]);
+          }
+          let otherO = 0;
+          for (let off = 1; off < beatsPerMeasure; off++) {
+            const ob = Math.round(beatTimes[b + off] * envRate);
+            if (ob >= 1 && ob < onset.length - 1) {
+              otherO += onset[ob] + 0.5 * (onset[ob - 1] + onset[ob + 1]);
+            }
+          }
+          otherOnsetSum += otherO / Math.max(1, beatsPerMeasure - 1);
+        }
+
+        bars++;
+      }
+
+      if (bars === 0) continue;
+      const avgBarNov = barBoundaryNov / bars;
+      const avgInnerNov = innerBeatNov / bars;
+      const avgPurity = puritySum / bars;
+      const onsetRatio = otherOnsetSum > 1e-6 ? (beat1OnsetSum / bars) / (otherOnsetSum / bars) - 1 : 0;
+
+      const score = (avgBarNov - avgInnerNov) * 1.7 + avgPurity * 1.3 + Math.max(-0.5, Math.min(0.5, onsetRatio)) * 0.2;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPhase = phase;
+      }
+    }
+
+    return bestPhase;
+  }
+
+  /**
+   * Aligns `offsetSec` to the true downbeat (beat 1 of each measure) using CREMA's
+   * frame-level chord changes + intra-measure harmonic purity + rhythmic onset accent.
+   * Solves the classic 1-beat/2-beat/3-beat phase shift on pickup notes and off-beat starts.
+   */
+  private refineDownbeatOffsetWithCrema(
+    crema: CremaNeuralOutput,
+    initialOffsetSec: number,
+    beatSec: number,
+    beatsPerMeasure: number,
+    duration: number,
+    onset: Float32Array,
+    envRate: number
+  ): number {
+    const measureDur = beatSec * beatsPerMeasure;
+    if (crema.numFrames < 16 || duration < measureDur * 2) {
+      return initialOffsetSec;
+    }
+
+    const fr = crema.frameRate;
+    const nIdx = CREMA_LABELS.findIndex(l => l.isNoChord);
+    const maxEvalSec = Math.min(duration - beatSec, initialOffsetSec + 90);
+
+    // Helper: average CREMA 13-dim root distribution over symmetric half-open [t0, t1)
+    const avgRootVec = (t0: number, t1: number, out: Float32Array): number => {
+      out.fill(0);
+      const f0 = Math.max(0, Math.round(t0 * fr));
+      const f1 = Math.min(crema.numFrames, Math.max(f0 + 1, Math.round(t1 * fr)));
+      let wSum = 0;
+      for (let f = f0; f < f1; f++) {
+        const noP = nIdx >= 0 ? crema.chordTag[f * 170 + nIdx] : 0;
+        const w = Math.max(0.02, 1 - noP * 0.9);
+        const rBase = f * 13;
+        for (let r = 0; r < 12; r++) {
+          out[r] += crema.chordRoot[rBase + r] * w;
+        }
+        wSum += w;
+      }
+      if (wSum > 0) {
+        const inv = 1 / wSum;
+        for (let r = 0; r < 12; r++) out[r] *= inv;
+      }
+      return wSum / Math.max(1, f1 - f0);
+    };
+
+    const vecBefore = new Float32Array(12);
+    const vecAfter = new Float32Array(12);
+
+    const harmonicNoveltyAt = (t: number): number => {
+      const half = beatSec * 0.48;
+      if (t - half < 0 || t + half > duration) return 0;
+      const a1 = avgRootVec(t - half, t, vecBefore);
+      const a2 = avgRootVec(t, t + half, vecAfter);
+      const active = Math.min(a1, a2);
+      if (active < 0.15) return 0;
+      let l1 = 0;
+      for (let r = 0; r < 12; r++) l1 += Math.abs(vecAfter[r] - vecBefore[r]);
+      return l1 * 0.5 * active; // in [0, 1]
+    };
+
+    // 1. Fine sub-beat phase alignment (±0.25 beat) onto exact harmonic + rhythmic beat attacks
+    let fineOffset = initialOffsetSec;
+    let bestFineScore = -Infinity;
+    const fineSteps = 12;
+    for (let i = 0; i <= fineSteps; i++) {
+      const delta = ((i / fineSteps) - 0.5) * 0.5 * beatSec;
+      const cand = initialOffsetSec + delta;
+      if (cand < 0) continue;
+
+      let novSum = 0;
+      let onsetSum = 0;
+      let count = 0;
+      for (let t = cand + beatSec; t < maxEvalSec; t += beatSec) {
+        novSum += harmonicNoveltyAt(t);
+        if (onset.length > 0) {
+          const oIdx = Math.round(t * envRate);
+          if (oIdx >= 1 && oIdx < onset.length - 1) {
+            onsetSum += onset[oIdx] + 0.5 * (onset[oIdx - 1] + onset[oIdx + 1]);
+          }
+        }
+        count++;
+      }
+      if (count === 0) continue;
+      // Blend harmonic transition sharpness with rhythmic onset alignment
+      const score = (novSum / count) * 1.5 + (onsetSum / count) * 0.45;
+      if (score > bestFineScore) {
+        bestFineScore = score;
+        fineOffset = cand;
+      }
+    }
+
+    // 2. Test all `beatsPerMeasure` downbeat shifts (beat 1 vs 2 vs 3 vs 4)
+    const tagAvg = new Float32Array(170);
+    let bestDownbeatOffset = fineOffset;
+    let bestDownbeatScore = -Infinity;
+
+    // Normalize candidate shifts to stay near the start of active music (avoid skipping a full bar)
+    const baseMod = fineOffset >= measureDur ? fineOffset - Math.floor(fineOffset / measureDur) * measureDur : fineOffset;
+    const candidateShifts: number[] = [];
+    for (let s = 0; s < beatsPerMeasure; s++) {
+      let cand = fineOffset + s * beatSec;
+      // If shifting forward puts us past a full measure from 0, also check wrapping back by 1 measure
+      if (cand - measureDur >= 0 && cand - measureDur >= baseMod - beatSec * 0.5) {
+        cand -= measureDur;
+      }
+      candidateShifts.push(Math.max(0, cand));
+    }
+
+    for (const candOffset of candidateShifts) {
+      let barBoundaryNov = 0;
+      let innerBeatNov = 0;
+      let barPuritySum = 0;
+      let beat1OnsetSum = 0;
+      let otherBeatOnsetSum = 0;
+      let barCount = 0;
+
+      for (let barStart = candOffset; barStart + measureDur <= maxEvalSec + beatSec; barStart += measureDur) {
+        // Harmonic change ON beat 1 (barline) vs ON beats 2 & 4 (non-downbeat inner beats)
+        if (barStart >= beatSec) {
+          barBoundaryNov += harmonicNoveltyAt(barStart);
+        }
+        let localInner = 0;
+        let innerCount = 0;
+        for (let b = 1; b < beatsPerMeasure; b++) {
+          // Beat 3 (half-bar) naturally hosts 2-chord bars, so weight beats 2 & 4 strongest as anti-barlines
+          const w = beatsPerMeasure === 4 && b === 2 ? 0.35 : 1.0;
+          localInner += harmonicNoveltyAt(barStart + b * beatSec) * w;
+          innerCount += w;
+        }
+        innerBeatNov += innerCount > 0 ? localInner / innerCount : 0;
+
+        // Intra-measure harmonic purity: true bars contain one coherent chord (high peak probability)
+        const f0 = Math.max(0, Math.floor((barStart + beatSec * 0.15) * fr));
+        const f1 = Math.min(crema.numFrames - 1, Math.ceil((barStart + measureDur - beatSec * 0.15) * fr));
+        tagAvg.fill(0);
+        let frames = 0;
+        for (let f = f0; f <= f1; f++) {
+          const base = f * 170;
+          for (let c = 0; c < 170; c++) tagAvg[c] += crema.chordTag[base + c];
+          frames++;
+        }
+        if (frames > 0) {
+          let peak = 0;
+          for (let c = 0; c < 170; c++) {
+            if (c === nIdx) continue;
+            const p = tagAvg[c] / frames;
+            if (p > peak) peak = p;
+          }
+          barPuritySum += peak;
+        }
+
+        // Rhythmic onset accent on beat 1 vs other beats
+        if (onset.length > 0) {
+          const o1 = Math.round(barStart * envRate);
+          if (o1 >= 1 && o1 < onset.length - 1) {
+            beat1OnsetSum += onset[o1] + 0.5 * (onset[o1 - 1] + onset[o1 + 1]);
+          }
+          let otherO = 0;
+          for (let b = 1; b < beatsPerMeasure; b++) {
+            const ob = Math.round((barStart + b * beatSec) * envRate);
+            if (ob >= 1 && ob < onset.length - 1) {
+              otherO += onset[ob] + 0.5 * (onset[ob - 1] + onset[ob + 1]);
+            }
+          }
+          otherBeatOnsetSum += otherO / Math.max(1, beatsPerMeasure - 1);
+        }
+
+        barCount++;
+      }
+
+      if (barCount === 0) continue;
+
+      const avgBarNov = barBoundaryNov / barCount;
+      const avgInnerNov = innerBeatNov / barCount;
+      const avgPurity = barPuritySum / barCount;
+      const onsetRatio =
+        otherBeatOnsetSum > 1e-6 ? (beat1OnsetSum / barCount) / (otherBeatOnsetSum / barCount) - 1 : 0;
+
+      const totalScore = (avgBarNov - avgInnerNov) * 1.6 + avgPurity * 1.25 + Math.max(-0.5, Math.min(0.5, onsetRatio)) * 0.2;
+      if (totalScore > bestDownbeatScore) {
+        bestDownbeatScore = totalScore;
+        bestDownbeatOffset = candOffset;
+      }
+    }
+
+    return Math.max(0, Math.round(bestDownbeatOffset * 100) / 100);
+  }
+
+  private estimateKeyFromNeural(crema: CremaNeuralOutput): { rootPc: number; keyRoot: string; scaleId: string } {
+    const pitchSum = new Float32Array(12);
+    const rootSum = new Float32Array(12);
+    const nIdx = CREMA_LABELS.findIndex(l => l.isNoChord);
+
+    let firstRootPc = -1;
+    let lastRootPc = -1;
+
+    for (let f = 0; f < crema.numFrames; f++) {
+      const noChordP = nIdx >= 0 ? crema.chordTag[f * 170 + nIdx] : 0;
+      const w = Math.max(0, 1 - noChordP);
+      if (w < 0.25) continue;
+
+      const pBase = f * 12;
+      const rBase = f * 13;
+      let frameBestRoot = 0;
+      let frameBestProb = -1;
+      for (let pc = 0; pc < 12; pc++) {
+        pitchSum[pc] += crema.chordPitch[pBase + pc] * w;
+        const rp = crema.chordRoot[rBase + pc];
+        rootSum[pc] += rp * w;
+        if (rp > frameBestProb) {
+          frameBestProb = rp;
+          frameBestRoot = pc;
+        }
+      }
+      if (frameBestProb > 0.35) {
+        if (firstRootPc < 0) firstRootPc = frameBestRoot;
+        lastRootPc = frameBestRoot;
+      }
+    }
+
+    // Normalize both distributions
+    let pMax = 1e-6;
+    let rMax = 1e-6;
+    for (let pc = 0; pc < 12; pc++) {
+      if (pitchSum[pc] > pMax) pMax = pitchSum[pc];
+      if (rootSum[pc] > rMax) rMax = rootSum[pc];
+    }
+    const blended = new Float32Array(12);
+    for (let pc = 0; pc < 12; pc++) {
+      blended[pc] = 0.65 * (pitchSum[pc] / pMax) + 0.35 * (rootSum[pc] / rMax);
+    }
+
+    const baseKey = this.estimateKey(blended);
+
+    // Disambiguate relative major/minor using CREMA's neural root histogram (tonic root prevalence)
+    const majPc = baseKey.scaleId === 'major' ? baseKey.rootPc : (baseKey.rootPc + 3) % 12;
+    const minPc = (majPc + 9) % 12;
+    const majRootWeight = rootSum[majPc] / rMax + (firstRootPc === majPc ? 0.12 : 0) + (lastRootPc === majPc ? 0.18 : 0);
+    const minRootWeight = rootSum[minPc] / rMax + (firstRootPc === minPc ? 0.12 : 0) + (lastRootPc === minPc ? 0.18 : 0);
+
+    if (baseKey.scaleId === 'major' && minRootWeight > majRootWeight * 1.35) {
+      return { rootPc: minPc, keyRoot: MINOR_ROOT_SPELLING[minPc], scaleId: 'natural_minor' };
+    }
+    if (baseKey.scaleId === 'natural_minor' && majRootWeight > minRootWeight * 1.35) {
+      return { rootPc: majPc, keyRoot: MAJOR_ROOT_SPELLING[majPc], scaleId: 'major' };
+    }
+
+    return baseKey;
+  }
+
+  private buildNeuralChordPriors(
+    validClassIndices: number[],
+    keyRootPc: number,
+    scaleId: string
+  ): Float32Array {
+    const priors = new Float32Array(validClassIndices.length);
+    const isMinor = scaleId === 'natural_minor' || scaleId === 'harmonic_minor' || scaleId === 'dorian';
+
+    // Expected diatonic chord qualities + common secondary dominants / borrowed chords
+    const diatonicMap = new Map<number, Set<CremaQuality>>();
+    const secondaryMap = new Map<number, Set<CremaQuality>>();
+    const addTo = (map: Map<number, Set<CremaQuality>>, semi: number, quals: CremaQuality[]) => {
+      const pc = (keyRootPc + semi) % 12;
+      const set = map.get(pc) ?? new Set<CremaQuality>();
+      for (const q of quals) set.add(q);
+      map.set(pc, set);
+    };
+
+    if (isMinor) {
+      addTo(diatonicMap, 0, ['min', 'min7', 'sus2', 'sus4']);
+      addTo(diatonicMap, 2, ['dim', 'hdim7', 'min', 'min7']);
+      addTo(diatonicMap, 3, ['maj', 'maj7']);
+      addTo(diatonicMap, 5, ['min', 'min7', 'maj', '7']);
+      addTo(diatonicMap, 7, ['min', 'min7', 'maj', '7', 'sus4']);
+      addTo(diatonicMap, 8, ['maj', 'maj7']);
+      addTo(diatonicMap, 10, ['maj', '7']);
+      addTo(secondaryMap, 2, ['maj', '7']);
+    } else {
+      addTo(diatonicMap, 0, ['maj', 'maj7', 'sus2', 'sus4']);
+      addTo(diatonicMap, 2, ['min', 'min7', 'sus4']);
+      addTo(diatonicMap, 4, ['min', 'min7']);
+      addTo(diatonicMap, 5, ['maj', 'maj7']);
+      addTo(diatonicMap, 7, ['maj', '7', 'sus4']);
+      addTo(diatonicMap, 9, ['min', 'min7']);
+      addTo(diatonicMap, 11, ['dim', 'hdim7']);
+      // Secondary dominants (V/V = II, V/vi = III, V/ii = VI) & modal interchange (bVII, iv)
+      addTo(secondaryMap, 2, ['maj', '7']);
+      addTo(secondaryMap, 4, ['maj', '7']);
+      addTo(secondaryMap, 5, ['min', 'min7']);
+      addTo(secondaryMap, 9, ['maj', '7']);
+      addTo(secondaryMap, 10, ['maj']);
+    }
+
+    for (let k = 0; k < validClassIndices.length; k++) {
+      const info = CREMA_LABELS[validClassIndices[k]];
+      const q = info.quality;
+      if (!q) continue;
+
+      let bonus = 0;
+      if (diatonicMap.get(info.rootPc)?.has(q)) {
+        bonus += 0.06;
+      } else if (secondaryMap.get(info.rootPc)?.has(q)) {
+        bonus += 0.04;
+      }
+
+      // Mild regularization only on rare extensions so CREMA's major/minor/7th decisions stay faithful
+      if (q === 'maj6' || q === 'min6' || q === 'minmaj7') {
+        bonus -= 0.14;
+      } else if (q === 'aug' || q === 'dim7' || q === 'sus2') {
+        bonus -= 0.08;
+      }
+
+      priors[k] = bonus;
+    }
+
+    return priors;
+  }
+
+  private formatCremaChord(classIdx: number, preferFlats: boolean): string {
+    const info = CREMA_LABELS[classIdx];
+    if (!info || info.rootPc < 0 || !info.quality) return 'C';
+
+    const rootName = (preferFlats ? FLAT_ROOTS : SHARP_ROOTS)[info.rootPc];
+    switch (info.quality) {
+      case 'maj':
+      case 'maj6':
+        return rootName;
+      case 'min':
+      case 'min6':
+        return `${rootName}m`;
+      case '7':
+        return `${rootName}7`;
+      case 'maj7':
+        return `${rootName}maj7`;
+      case 'min7':
+        return `${rootName}m7`;
+      case 'hdim7':
+        return `${rootName}m7b5`;
+      case 'dim':
+        return `${rootName}dim`;
+      case 'dim7':
+        return `${rootName}dim7`;
+      case 'aug':
+        return `${rootName}aug`;
+      case 'sus2':
+        return `${rootName}sus2`;
+      case 'sus4':
+        return `${rootName}sus4`;
+      case 'minmaj7':
+        return `${rootName}mMaj7`;
+    }
+  }
+
+  private mapLinkSegSectionsToMeasures(
+    segments: NeuralStructureSegment[],
+    barBounds: { startSec: number; midSec: number; endSec: number }[],
+    isFr: boolean
+  ): Map<number, string> {
+    const labels = new Map<number, string>();
+    const measureCount = barBounds.length;
+    if (segments.length === 0 || measureCount === 0) return labels;
+
+    const labelName = (raw: LinkSegLabel): string | null => {
+      switch (raw) {
+        case 'intro':
+          return 'Intro';
+        case 'verse':
+          return isFr ? 'Couplet' : 'Verse';
+        case 'chorus':
+          return isFr ? 'Refrain' : 'Chorus';
+        case 'bridge':
+          return isFr ? 'Pont' : 'Bridge';
+        case 'inst':
+          return 'Instrumental';
+        case 'outro':
+          return 'Outro';
+        case 'silence':
+          return null;
+      }
+    };
+
+    const nearestBarIndex = (sec: number): number => {
+      let best = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < measureCount; i++) {
+        const d = Math.abs(barBounds[i].startSec - sec);
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      }
+      return best;
+    };
+
+    interface MappedSec {
+      startMeasure: number;
+      baseName: string;
+    }
+
+    const mapped: MappedSec[] = [];
+    for (const seg of segments) {
+      const name = labelName(seg.label);
+      if (!name) continue;
+
+      let mStart = nearestBarIndex(seg.startSec);
+
+      // Gentle 2-bar alignment snap for clean phrase starts on longer songs
+      if (mapped.length > 0 && measureCount >= 12 && mStart % 2 === 1) {
+        const prevEven = mStart - 1;
+        const nextEven = mStart + 1;
+        const distPrev = prevEven >= 0 ? Math.abs(seg.startSec - barBounds[prevEven].startSec) : Infinity;
+        const distNext = nextEven < measureCount ? Math.abs(seg.startSec - barBounds[nextEven].startSec) : Infinity;
+        const snapped = distPrev <= distNext ? prevEven : nextEven;
+        const barDur = Math.max(0.5, barBounds[mStart].endSec - barBounds[mStart].startSec);
+        if (snapped >= 0 && snapped < measureCount && Math.abs(seg.startSec - barBounds[snapped].startSec) <= barDur * 0.65) {
+          mStart = snapped;
+        }
+      }
+
+      if (mapped.length === 0) {
+        mapped.push({ startMeasure: 0, baseName: name });
+        continue;
+      }
+
+      const prev = mapped[mapped.length - 1];
+      if (mStart <= prev.startMeasure + 1) {
+        // Collapse micro-segments (< 2 bars)
+        if (prev.baseName === 'Intro' && name !== 'Intro') {
+          prev.baseName = name;
+        }
+        continue;
+      }
+
+      // Avoid back-to-back duplicate Intro/Outro labels
+      if (prev.baseName === name && (name === 'Intro' || name === 'Outro')) {
+        continue;
+      }
+
+      mapped.push({ startMeasure: mStart, baseName: name });
+    }
+
+    if (mapped.length === 0) return labels;
+
+    const totals = new Map<string, number>();
+    for (const s of mapped) {
+      totals.set(s.baseName, (totals.get(s.baseName) ?? 0) + 1);
+    }
+
+    const counts = new Map<string, number>();
+    for (const s of mapped) {
+      const total = totals.get(s.baseName) ?? 1;
+      const idx = (counts.get(s.baseName) ?? 0) + 1;
+      counts.set(s.baseName, idx);
+      labels.set(s.startMeasure, total > 1 ? `${s.baseName} ${idx}` : s.baseName);
+    }
+
+    return labels;
   }
 
   private detectTempoAndOffset(

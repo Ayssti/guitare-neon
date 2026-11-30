@@ -84,6 +84,12 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
   readonly importError = signal<string>('');
   readonly isDraggingFile = signal<boolean>(false);
 
+  // Import YouTube -> MP3 (popup)
+  readonly isTauri = '__TAURI_INTERNALS__' in window;
+  readonly showYoutubeImport = signal<boolean>(false);
+  readonly youtubeUrl = signal<string>('');
+  readonly youtubeError = signal<string>('');
+
   // Vue structurée
   readonly viewMode = signal<'structured' | 'grid'>('structured');
   readonly collapsedSections = signal<Set<number>>(new Set());
@@ -111,6 +117,33 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
   private lastLoopSeekMs = 0;
 
   readonly hasSongs = computed<boolean>(() => this.songs().length > 0);
+
+  readonly parsedYoutubeId = computed<string | null>(() => {
+    const raw = this.youtubeUrl().trim();
+    if (!raw) return null;
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.toLowerCase();
+      if (host === 'youtu.be') {
+        const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+        return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+      }
+      if (
+        host === 'youtube.com' ||
+        host === 'www.youtube.com' ||
+        host === 'm.youtube.com' ||
+        host === 'music.youtube.com'
+      ) {
+        const v = u.searchParams.get('v');
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/);
+        return m ? m[1] : null;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
 
   readonly activeSong = computed<Song>(() => {
     const list = this.songs();
@@ -760,27 +793,49 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     return Math.max(40, Math.min(240, song.audioOriginalBpm || song.bpm || 120));
   }
 
+  private getTrackedOffsetDelta(song: Song): number {
+    const base = song.audioBaseOffsetSec ?? song.measures[0]?.startSec ?? 0;
+    return (song.audioOffsetSec ?? base) - base;
+  }
+
   private syncMeasureFromTime(timeSec: number, triggerAudioCues: boolean): void {
     const song = this.activeSong();
     if (!song || song.measures.length === 0) return;
 
-    const nativeBpm = this.getAudioTimelineBpm(song);
-    const beatSec = 60 / nativeBpm;
     const offset = song.audioOffsetSec ?? 0;
-    const elapsedBeats = Math.max(0, (timeSec - offset) / beatSec);
-
-    let accBeats = 0;
     let measureIdx = song.measures.length - 1;
     let beatInMeasure = 0;
 
-    for (let i = 0; i < song.measures.length; i++) {
-      const mBeats = song.measures[i].beats || song.timeSignature || 4;
-      if (elapsedBeats < accBeats + mBeats) {
-        measureIdx = i;
-        beatInMeasure = Math.floor(elapsedBeats - accBeats);
-        break;
+    if (song.measures[0]?.startSec !== undefined) {
+      const delta = this.getTrackedOffsetDelta(song);
+      const t = timeSec - delta;
+      for (let i = 0; i < song.measures.length; i++) {
+        const m = song.measures[i];
+        const mBeats = m.beats || song.timeSignature || 4;
+        const mStart = m.startSec ?? 0;
+        const mEnd = m.endSec ?? song.measures[i + 1]?.startSec ?? (mStart + (60 / this.getAudioTimelineBpm(song)) * mBeats);
+        if (t < mEnd || i === song.measures.length - 1) {
+          measureIdx = i;
+          const progress = Math.max(0, (t - mStart) / Math.max(0.05, mEnd - mStart));
+          beatInMeasure = Math.min(mBeats - 1, Math.floor(progress * mBeats));
+          break;
+        }
       }
-      accBeats += mBeats;
+    } else {
+      const nativeBpm = this.getAudioTimelineBpm(song);
+      const beatSec = 60 / nativeBpm;
+      const elapsedBeats = Math.max(0, (timeSec - offset) / beatSec);
+      let accBeats = 0;
+
+      for (let i = 0; i < song.measures.length; i++) {
+        const mBeats = song.measures[i].beats || song.timeSignature || 4;
+        if (elapsedBeats < accBeats + mBeats) {
+          measureIdx = i;
+          beatInMeasure = Math.floor(elapsedBeats - accBeats);
+          break;
+        }
+        accBeats += mBeats;
+      }
     }
 
     const measureChanged = measureIdx !== this.lastSyncedMeasure;
@@ -804,7 +859,20 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
 
   private getMeasureStartSeconds(index: number): number {
     const song = this.activeSong();
-    if (!song) return 0;
+    if (!song || song.measures.length === 0) return 0;
+
+    if (song.measures[0]?.startSec !== undefined) {
+      const delta = this.getTrackedOffsetDelta(song);
+      if (index < song.measures.length) {
+        const start = song.measures[index].startSec;
+        if (start !== undefined) return Math.max(0, start + delta);
+      } else {
+        const last = song.measures[song.measures.length - 1];
+        const end = last.endSec ?? song.audioDuration ?? (last.startSec ?? 0);
+        return Math.max(0, end + delta);
+      }
+    }
+
     const nativeBpm = this.getAudioTimelineBpm(song);
     const beatSec = 60 / nativeBpm;
     let beatsBefore = 0;
@@ -942,6 +1010,23 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     }
   }
 
+  nudgeOffsetBeats(deltaBeats: number): void {
+    const song = this.activeSong();
+    if (!song) return;
+    const beatSec = 60 / this.getAudioTimelineBpm(song);
+    const current = Number(song.audioOffsetSec) || 0;
+    song.audioOffsetSec = Math.max(0, Math.round((current + deltaBeats * beatSec) * 100) / 100);
+    this.onOffsetChange();
+  }
+
+  setOffsetToCurrentTime(): void {
+    const song = this.activeSong();
+    if (!song || !this.hasAudioLoaded()) return;
+    const t = this.audioEl ? this.audioEl.currentTime : this.audioCurrentTime();
+    song.audioOffsetSec = Math.max(0, Math.round(t * 100) / 100);
+    this.onOffsetChange();
+  }
+
   async importMp3(event: Event): Promise<void> {
     const inputEl = event.target as HTMLInputElement;
     const file = inputEl.files?.[0];
@@ -992,7 +1077,147 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     await this.importMp3File(file);
   }
 
-  private async importMp3File(file: File): Promise<void> {
+  openYoutubeModal(): void {
+    this.youtubeError.set('');
+    this.showYoutubeImport.set(true);
+  }
+
+  closeYoutubeModal(): void {
+    if (this.isAnalyzing()) return;
+    this.showYoutubeImport.set(false);
+    this.youtubeError.set('');
+  }
+
+  async importFromYoutube(): Promise<void> {
+    const url = this.youtubeUrl().trim();
+    const videoId = this.parsedYoutubeId();
+    if (!videoId) {
+      this.youtubeError.set(this.i18n.t('yt.errInvalidUrl'));
+      return;
+    }
+
+    this.stop();
+    this.importError.set('');
+    this.youtubeError.set('');
+    this.isAnalyzing.set(true);
+    this.analysisStatus.set(this.i18n.t('yt.convertingStatus'));
+
+    try {
+      if (this.isTauri) {
+        const tauri = (window as unknown as {
+          __TAURI_INTERNALS__?: {
+            invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+          };
+        }).__TAURI_INTERNALS__;
+        if (!tauri) throw new Error('Tauri bridge unavailable');
+
+        const res = await tauri.invoke<{
+          title: string;
+          fileName: string;
+          base64Mp3: string;
+        }>('download_youtube_mp3', { url });
+
+        const binaryStr = atob(res.base64Mp3);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+        const mp3File = new File([bytes], res.fileName, { type: 'audio/mpeg' });
+        await this.importMp3File(mp3File, res.title);
+        this.showYoutubeImport.set(false);
+        this.youtubeUrl.set('');
+        return;
+      }
+
+      // Navigateur local (`npm start`) : conversion via le serveur local `/api/youtube-mp3`
+      const fetched = await this.fetchYoutubeAudioFromLocalApi(url);
+      await this.importMp3File(fetched.file, fetched.title);
+      this.showYoutubeImport.set(false);
+      this.youtubeUrl.set('');
+    } catch (err) {
+      const msg = String(err ?? '');
+      if (msg.includes('MISSING_YT_DLP') || msg.includes('MISSING_FFMPEG')) {
+        this.youtubeError.set(this.i18n.t('yt.errToolsMissing'));
+      } else if (msg.includes('INVALID_URL')) {
+        this.youtubeError.set(this.i18n.t('yt.errInvalidUrl'));
+      } else if (msg.includes('LOCAL_API_UNAVAILABLE')) {
+        this.youtubeError.set(this.i18n.t('yt.errBrowserUnavailable'));
+      } else {
+        this.youtubeError.set(this.i18n.t('yt.errConvert'));
+      }
+      this.isAnalyzing.set(false);
+      this.analysisStatus.set('');
+    }
+  }
+
+  private async fetchYoutubeAudioFromLocalApi(url: string): Promise<{ file: File; title: string }> {
+    const host = window.location.hostname;
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    if (!isLocalHost) {
+      throw new Error('LOCAL_API_UNAVAILABLE');
+    }
+
+    const endpoints = ['/api/youtube-mp3', 'http://127.0.0.1:3847/api/youtube-mp3'];
+    let lastError: Error | null = null;
+
+    for (const endpoint of endpoints) {
+      let res: Response;
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+      } catch {
+        lastError = new Error('LOCAL_API_UNAVAILABLE');
+        continue;
+      }
+
+      if (res.status === 404 || res.status === 502 || res.status === 504) {
+        lastError = new Error('LOCAL_API_UNAVAILABLE');
+        continue;
+      }
+
+      if (!res.ok) {
+        let code = 'CONVERT_FAILED';
+        try {
+          const payload = (await res.json()) as { code?: string };
+          if (payload?.code) code = payload.code;
+        } catch {
+          // ignore parse failure
+        }
+        throw new Error(code);
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('audio')) {
+        lastError = new Error('LOCAL_API_UNAVAILABLE');
+        continue;
+      }
+
+      const blob = await res.blob();
+      if (blob.size < 1024) {
+        throw new Error('CONVERT_FAILED');
+      }
+
+      const rawHeaderTitle = res.headers.get('X-Track-Title');
+      let title = 'YouTube Audio';
+      if (rawHeaderTitle) {
+        try {
+          title = decodeURIComponent(rawHeaderTitle).trim() || 'YouTube Audio';
+        } catch {
+          title = rawHeaderTitle.trim() || 'YouTube Audio';
+        }
+      }
+
+      const file = new File([blob], `${title}.mp3`, { type: 'audio/mpeg' });
+      return { file, title };
+    }
+
+    throw lastError ?? new Error('LOCAL_API_UNAVAILABLE');
+  }
+
+  private async importMp3File(file: File, customTitle?: string): Promise<void> {
     this.stop();
     this.importError.set('');
     this.isAnalyzing.set(true);
@@ -1010,7 +1235,10 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
       const trackId = `track-${id}`;
       await this.audioStorage.saveAudio(trackId, file, file.name);
 
-      const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'MP3';
+      const cleanTitle =
+        customTitle?.trim() ||
+        file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() ||
+        'MP3';
       const newSong: Song = {
         id,
         title: cleanTitle,
@@ -1025,7 +1253,8 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
         audioTrackId: trackId,
         audioFileName: file.name,
         audioDuration: analysis.duration,
-        audioOffsetSec: analysis.offsetSec
+        audioOffsetSec: analysis.offsetSec,
+        audioBaseOffsetSec: analysis.offsetSec
       };
 
       this.songs.update(list => [newSong, ...list]);
@@ -1070,6 +1299,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
       song.bpm = analysis.bpm;
       song.audioOriginalBpm = analysis.exactBpm;
       song.audioOffsetSec = analysis.offsetSec;
+      song.audioBaseOffsetSec = analysis.offsetSec;
       song.audioDuration = analysis.duration;
       song.defaultKeyRoot = analysis.keyRoot;
       song.defaultScaleId = analysis.scaleId;
@@ -1102,6 +1332,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     delete song.audioFileName;
     delete song.audioDuration;
     delete song.audioOffsetSec;
+    delete song.audioBaseOffsetSec;
     delete song.audioOriginalBpm;
     await this.audioStorage.deleteAudio(trackId).catch(() => {});
     this.audioPlaybackRate.set(1);

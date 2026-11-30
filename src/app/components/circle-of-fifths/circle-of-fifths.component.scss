@@ -28,22 +28,22 @@
   cursor: pointer;
 
   &:hover .slice-path {
-    fill: rgba(42, 161, 152, 0.35);
+    fill: rgba(var(--accent-rgb), 0.34);
   }
 }
 
 .slice-path {
-  fill: #052c36;
-  stroke: #002b36;
+  fill: var(--circle-outer);
+  stroke: var(--base03);
   stroke-width: 1.8;
   transition: fill 0.14s ease;
 
   &.inner {
-    fill: #03222a;
+    fill: var(--circle-inner);
   }
 
   &.neighbor-key {
-    fill: rgba(42, 161, 152, 0.22);
+    fill: rgba(var(--accent-rgb), 0.22);
   }
 
   &.relative-key {

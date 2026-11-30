@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import {
   ChordVoicing,
   DiatonicChord,
@@ -24,6 +24,7 @@ import { CircleOfFifthsComponent } from './components/circle-of-fifths/circle-of
 import { ImprovProgressionComponent } from './components/improv-progression/improv-progression.component';
 
 type ExplorerTool = 'none' | 'circle' | 'improv';
+export type UiTheme = 'solarized' | 'rosewood';
 
 @Component({
   selector: 'app-root',
@@ -70,7 +71,24 @@ export class AppComponent {
   readonly guideTonesMode = signal<boolean>(false);
   readonly voiceLeadingMode = signal<boolean>(false);
   readonly leftHanded = signal<boolean>(this.loadLeftHanded());
+  readonly theme = signal<UiTheme>(this.loadTheme());
   readonly previewChord = signal<{ root: NoteIdentity; chordId: string } | null>(null);
+
+  constructor() {
+    effect(() => {
+      const t = this.theme();
+      const rootEl = document.documentElement;
+      if (t === 'rosewood') {
+        rootEl.setAttribute('data-theme', 'rosewood');
+      } else {
+        rootEl.removeAttribute('data-theme');
+      }
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', t === 'rosewood' ? '#121212' : '#002b36');
+      }
+    });
+  }
 
   // Notes sélectionnées en mode Détecteur d'accord inversé
   readonly selectedGuitarFrets = signal<(number | null)[]>([null, null, null, null, null, null]);
@@ -103,6 +121,23 @@ export class AppComponent {
   readonly activeChordNotes = computed<NoteIdentity[]>(() =>
     this.theory.getChordNotes(this.activeChordRoot(), this.activeChordId())
   );
+
+  private loadTheme(): UiTheme {
+    try {
+      return localStorage.getItem('gn_theme') === 'rosewood' ? 'rosewood' : 'solarized';
+    } catch {
+      return 'solarized';
+    }
+  }
+
+  onThemeChange(t: UiTheme): void {
+    this.theme.set(t);
+    try {
+      localStorage.setItem('gn_theme', t);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   private loadLeftHanded(): boolean {
     try {
