@@ -1,6 +1,6 @@
 {
   "name": "guitare-neon",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "GuitareNeon - Interactive Guitar & Piano Music Theory, MP3 Chord Analyzer & Improvisation Workstation (Angular 22 + Tauri 2)",
   "author": "GuitareNeon",
   "scripts": {
