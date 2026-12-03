@@ -1,16 +1,14 @@
-import { Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import {
   ChordVoicing,
-  DisplayMode,
   InstrumentMode,
-  NotationLang,
   NoteIdentity,
-  TuningDefinition,
   VoicingCategory
 } from '../../models/music.models';
 import { MusicTheoryService } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
 
 type CategoryFilter = 'all' | VoicingCategory;
 type NeckZoneFilter = 'all' | 'low' | 'mid' | 'high';
@@ -23,22 +21,20 @@ type NeckZoneFilter = 'all' | 'low' | 'mid' | 'high';
 export class ChordDiagramComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
   private readonly audio = inject(AudioEngineService);
 
-  readonly chordRoot = input.required<NoteIdentity>();
-  readonly chordId = input<string>('maj7');
-  readonly chordBass = input<NoteIdentity | null>(null);
-  readonly tuning = input.required<TuningDefinition>();
-  readonly instrumentMode = input<InstrumentMode>('guitar');
-  readonly lang = input<NotationLang>('FR');
-  readonly displayMode = input<DisplayMode>('NOTES');
-  readonly capoFret = input<number>(0);
-  readonly leftHanded = input<boolean>(false);
-  readonly voiceLeading = input<boolean>(false);
-  readonly expanded = input<boolean>(false);
-
-  readonly expandedChange = output<boolean>();
-  readonly voicingSelected = output<ChordVoicing | null>();
+  readonly chordRoot = this.store.activeChordRoot;
+  readonly chordId = this.store.activeChordId;
+  readonly chordBass = this.store.activeChordBass;
+  readonly tuning = this.store.currentTuning;
+  readonly instrumentMode = this.store.instrumentMode;
+  readonly lang = this.store.lang;
+  readonly displayMode = this.store.displayMode;
+  readonly capoFret = this.store.activeCapoFret;
+  readonly leftHanded = this.store.leftHanded;
+  readonly voiceLeading = this.store.voiceLeadingMode;
+  readonly expanded = this.store.diagramExpanded;
 
   readonly stringCount = computed<number>(() => this.tuning().midiNotes.length);
   readonly stringX = computed<number[]>(() => {
@@ -166,7 +162,7 @@ export class ChordDiagramComponent {
       if (v) {
         this.lastEmittedVoicing = v;
       }
-      this.voicingSelected.emit(v);
+      this.store.setActiveVoicing(v);
     });
   }
 
@@ -246,7 +242,7 @@ export class ChordDiagramComponent {
   }
 
   toggleExpanded(): void {
-    this.expandedChange.emit(!this.expanded());
+    this.store.toggleDiagramExpanded();
   }
 
   selectAndPlayVoicing(index: number): void {

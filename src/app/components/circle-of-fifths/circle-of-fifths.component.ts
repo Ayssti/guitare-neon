@@ -1,9 +1,11 @@
-import { Component, OnDestroy, computed, inject, input, output, signal } from '@angular/core';
-import { NotationLang, NoteIdentity, Song } from '../../models/music.models';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { NoteIdentity, Song } from '../../models/music.models';
 import { KeyHarmonyInfo, MusicTheoryService } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { SongStorageService } from '../../services/song-storage.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
+import { SongPlayerStore } from '../../store/song-player.store';
 
 interface WheelSlice {
   index: number;
@@ -56,18 +58,15 @@ interface DemoStep {
 export class CircleOfFifthsComponent implements OnDestroy {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
+  private readonly songStore = inject(SongPlayerStore);
   private readonly audio = inject(AudioEngineService);
   private readonly storage = inject(SongStorageService);
 
-  readonly keyRoot = input.required<NoteIdentity>();
-  readonly scaleId = input<string>('major');
-  readonly activeChordRoot = input<NoteIdentity | null>(null);
-  readonly lang = input<NotationLang>('FR');
-
-  readonly keySelect = output<{ root: NoteIdentity; scaleId: string }>();
-  readonly chordSelect = output<{ root: NoteIdentity; chordId: string }>();
-  readonly previewChordChange = output<{ root: NoteIdentity; chordId: string } | null>();
-  readonly openInPlayer = output<{ songId: string; enableVoiceLeading?: boolean }>();
+  readonly keyRoot = this.store.keyRoot;
+  readonly scaleId = this.store.scaleId;
+  readonly activeChordRoot = this.store.activeChordRoot;
+  readonly lang = this.store.lang;
 
   readonly activeTab = signal<CircleTab>('harmony');
 
@@ -408,14 +407,14 @@ export class CircleOfFifthsComponent implements OnDestroy {
     this.drillStartPc.set(null);
     this.drillStepIdx.set(0);
     if (ring === 'major') {
-      this.keySelect.emit({ root: slice.majorRoot, scaleId: 'major' });
+      this.store.selectKeyAndScale({ root: slice.majorRoot, scaleId: 'major' });
     } else {
-      this.keySelect.emit({ root: slice.minorRoot, scaleId: 'natural_minor' });
+      this.store.selectKeyAndScale({ root: slice.minorRoot, scaleId: 'natural_minor' });
     }
   }
 
   previewChord(root: NoteIdentity, chordId: string, sliceIndex?: number, ring?: 'major' | 'minor'): void {
-    this.chordSelect.emit({ root, chordId });
+    this.store.selectChord({ root, chordId });
     if (sliceIndex !== undefined) {
       this.highlightedSlice.set(sliceIndex);
       this.highlightedRing.set(ring ?? 'major');
@@ -538,7 +537,7 @@ export class CircleOfFifthsComponent implements OnDestroy {
     };
 
     this.storage.saveSongs([song, ...this.storage.loadSongs()]);
-    this.openInPlayer.emit({ songId, enableVoiceLeading: meta.vl });
+    this.songStore.openSongInPlayer(songId, !!meta.vl);
   }
 
   stopDemo(): void {
@@ -631,10 +630,10 @@ export class CircleOfFifthsComponent implements OnDestroy {
     const nextStep = list[(idx + 1) % list.length];
     if (!step) return;
 
-    this.keySelect.emit({ root: step.keyRoot, scaleId: step.scaleId });
+    this.store.selectKeyAndScale({ root: step.keyRoot, scaleId: step.scaleId });
     this.previewChord(step.root, step.chordId, step.sliceIndex, step.ring);
     if (nextStep) {
-      this.previewChordChange.emit({ root: nextStep.root, chordId: nextStep.chordId });
+      this.store.setPreviewChord({ root: nextStep.root, chordId: nextStep.chordId });
     }
     if (withClick) {
       this.audio.playMetronomeClick(true);
@@ -652,7 +651,7 @@ export class CircleOfFifthsComponent implements OnDestroy {
       this.drillStartPc.set(null);
       this.highlightedSlice.set(null);
       this.highlightedRing.set(null);
-      this.previewChordChange.emit(null);
+      this.store.setPreviewChord(null);
     }
   }
 

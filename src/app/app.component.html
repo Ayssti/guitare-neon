@@ -1,36 +1,10 @@
 <div class="app-shell">
-  <app-header
-    [lang]="lang()"
-    [displayMode]="displayMode()"
-    [instrumentMode]="instrumentMode()"
-    [extendedStrings]="extendedStrings()"
-    [tunings]="availableTunings()"
-    [selectedTuningId]="currentTuning().id"
-    [leftHanded]="leftHanded()"
-    [theme]="theme()"
-    [activeTab]="activeTab()"
-    (langChange)="lang.set($event)"
-    (displayModeChange)="displayMode.set($event)"
-    (instrumentModeChange)="onInstrumentModeChange($event)"
-    (extendedStringsChange)="onExtendedStringsChange($event)"
-    (tuningChange)="selectedTuningId.set($event)"
-    (leftHandedChange)="onLeftHandedChange($event)"
-    (themeChange)="onThemeChange($event)"
-    (tabChange)="onTabChange($event)">
-  </app-header>
+  <app-header />
 
   <main class="main-content">
-    @if (activeTab() === 'songs') {
+    @if (store.activeTab() === 'songs') {
       @defer {
-        <app-song-player
-          [lang]="lang()"
-          [tuning]="currentTuning()"
-          [instrumentMode]="instrumentMode()"
-          [initialSongId]="pendingSongId()"
-          [voiceLeadingEnabled]="voiceLeadingMode()"
-          (voiceLeadingChange)="voiceLeadingMode.set($event)"
-          (stateSync)="onSongStateSync($event)">
-        </app-song-player>
+        <app-song-player />
       } @placeholder {
         <div class="defer-placeholder"></div>
       }
@@ -40,165 +14,62 @@
         <button
           type="button"
           class="tool-pill"
-          [class.active]="activeTool() === 'circle'"
-          (click)="toggleExplorerTool('circle')">
+          [class.active]="store.activeTool() === 'circle'"
+          (click)="store.toggleExplorerTool('circle')">
           {{ i18n.t('tools.circle') }}
         </button>
         <button
           type="button"
           class="tool-pill"
-          [class.active]="activeTool() === 'improv'"
-          (click)="toggleExplorerTool('improv')">
+          [class.active]="store.activeTool() === 'improv'"
+          (click)="store.toggleExplorerTool('improv')">
           {{ i18n.t('tools.improv') }}
         </button>
         <button
           type="button"
           class="tool-pill"
-          [class.active]="reverseMode()"
-          (click)="toggleReverseMode()">
+          [class.active]="store.reverseMode()"
+          (click)="store.toggleReverseMode()">
           {{ i18n.t('tools.reverse') }}
         </button>
       </div>
 
-      @if (activeTool() === 'circle') {
+      @if (store.activeTool() === 'circle') {
         @defer {
-          <app-circle-of-fifths
-            [keyRoot]="keyRoot()"
-            [scaleId]="scaleId()"
-            [activeChordRoot]="activeChordRoot()"
-            [lang]="lang()"
-            (keySelect)="onCircleKeySelect($event)"
-            (chordSelect)="onChordSelect($event)"
-            (previewChordChange)="previewChord.set($event)"
-            (openInPlayer)="onOpenCircleSongInPlayer($event)">
-          </app-circle-of-fifths>
+          <app-circle-of-fifths />
         } @placeholder {
           <div class="defer-placeholder"></div>
         }
       }
 
-      @if (activeTool() === 'improv') {
+      @if (store.activeTool() === 'improv') {
         @defer {
-          <app-improv-progression
-            [keyRoot]="keyRoot()"
-            [scaleId]="scaleId()"
-            [lang]="lang()"
-            [guideTonesEnabled]="guideTonesMode()"
-            [voiceLeadingEnabled]="voiceLeadingMode()"
-            (guideTonesChange)="guideTonesMode.set($event)"
-            (voiceLeadingChange)="voiceLeadingMode.set($event)"
-            (chordFocus)="onChordSelect($event)"
-            (previewChordChange)="previewChord.set($event)"
-            (applyScale)="onImprovApplyScale($event)"
-            (openInPlayer)="onOpenGeneratedInPlayer($event)">
-          </app-improv-progression>
+          <app-improv-progression />
         } @placeholder {
           <div class="defer-placeholder"></div>
         }
       }
 
-      <app-theory-controls
-        [lang]="lang()"
-        [instrumentMode]="instrumentMode()"
-        [keyRoot]="keyRoot()"
-        [scaleId]="scaleId()"
-        [scaleNotes]="scaleNotes()"
-        [diatonicChords]="diatonicChords()"
-        [useSeventhChords]="useSeventhChords()"
-        [activeChordRoot]="activeChordRoot()"
-        [activeChordId]="activeChordId()"
-        [activeChordBass]="activeChordBass()"
-        [activeChordNotes]="activeChordNotes()"
-        (keyRootChange)="onKeyRootChange($event)"
-        (scaleIdChange)="onScaleIdChange($event)"
-        (applyScaleShortcut)="onCircleKeySelect($event)"
-        (seventhToggleChange)="useSeventhChords.set($event)"
-        (chordSelect)="onChordSelect($event)"
-        (playScale)="playCurrentScale()"
-        (playChord)="playCurrentChord()">
-      </app-theory-controls>
+      <app-theory-controls />
     }
 
     <!-- Barre Détecteur d'accord inversé (visible uniquement quand activée) -->
-    @if (reverseMode()) {
+    @if (store.reverseMode()) {
       @defer {
-        <app-reverse-chord-bar
-          [midiNotes]="reverseMidiNotes()"
-          [lang]="lang()"
-          (playSelected)="playReverseNotes()"
-          (clearSelected)="clearReverseNotes()"
-          (applyChord)="onReverseApplyChord($event)"
-          (applyScale)="onReverseApplyScale($event)">
-        </app-reverse-chord-bar>
+        <app-reverse-chord-bar />
       } @placeholder {
         <div class="defer-placeholder compact"></div>
       }
     }
 
-    <div class="workspace-row" [class.diagram-expanded]="diagramExpanded()">
-      @if (instrumentMode() !== 'piano') {
-        <app-fretboard
-          [tuning]="currentTuning()"
-          [instrumentMode]="instrumentMode()"
-          [lang]="lang()"
-          [displayMode]="displayMode()"
-          [keyRoot]="keyRoot()"
-          [scaleId]="scaleId()"
-          [activeChordRoot]="activeChordRoot()"
-          [activeChordId]="activeChordId()"
-          [activeVoicing]="activeVoicing()"
-          [leftHanded]="leftHanded()"
-          [previewChord]="previewChord()"
-          [reverseMode]="reverseMode()"
-          [selectedFrets]="selectedGuitarFrets()"
-          [highlightGuideTones]="guideTonesMode()"
-          (fretPick)="onGuitarFretPick($event)">
-        </app-fretboard>
-
-        <app-chord-diagram
-          [chordRoot]="activeChordRoot()"
-          [chordId]="activeChordId()"
-          [chordBass]="activeChordBass()"
-          [tuning]="currentTuning()"
-          [instrumentMode]="instrumentMode()"
-          [lang]="lang()"
-          [displayMode]="displayMode()"
-          [capoFret]="activeCapoFret()"
-          [leftHanded]="leftHanded()"
-          [voiceLeading]="voiceLeadingMode()"
-          [expanded]="diagramExpanded()"
-          (expandedChange)="onDiagramExpandedChange($event)"
-          (voicingSelected)="activeVoicing.set($event)">
-        </app-chord-diagram>
+    <div class="workspace-row" [class.diagram-expanded]="store.diagramExpanded()">
+      @if (store.instrumentMode() !== 'piano') {
+        <app-fretboard />
+        <app-chord-diagram />
       } @else {
         @defer {
-          <app-piano-keyboard
-            [lang]="lang()"
-            [displayMode]="displayMode()"
-            [keyRoot]="keyRoot()"
-            [scaleId]="scaleId()"
-            [activeChordRoot]="activeChordRoot()"
-            [activeChordId]="activeChordId()"
-            [activeChordBass]="activeChordBass()"
-            [activeVoicing]="activePianoVoicing()"
-            [previewChord]="previewChord()"
-            [reverseMode]="reverseMode()"
-            [selectedMidiNotes]="selectedPianoMidi()"
-            [highlightGuideTones]="guideTonesMode()"
-            (keyPick)="onPianoKeyPick($event)">
-          </app-piano-keyboard>
-
-          <app-piano-chord-panel
-            [chordRoot]="activeChordRoot()"
-            [chordId]="activeChordId()"
-            [chordBass]="activeChordBass()"
-            [lang]="lang()"
-            [displayMode]="displayMode()"
-            [voiceLeading]="voiceLeadingMode()"
-            [expanded]="diagramExpanded()"
-            (expandedChange)="onDiagramExpandedChange($event)"
-            (voicingSelected)="activePianoVoicing.set($event)">
-          </app-piano-chord-panel>
+          <app-piano-keyboard />
+          <app-piano-chord-panel />
         } @placeholder {
           <div class="defer-placeholder"></div>
         }

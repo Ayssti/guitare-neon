@@ -1,14 +1,9 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
-import {
-  DisplayMode,
-  HarmonicRole,
-  NotationLang,
-  NoteIdentity,
-  PianoVoicing
-} from '../../models/music.models';
+import { Component, computed, inject, signal } from '@angular/core';
+import { HarmonicRole } from '../../models/music.models';
 import { MusicTheoryService } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
 
 interface PianoKeyView {
   midi: number;
@@ -38,22 +33,21 @@ const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
 export class PianoKeyboardComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
   private readonly audio = inject(AudioEngineService);
 
-  readonly lang = input<NotationLang>('FR');
-  readonly displayMode = input<DisplayMode>('NOTES');
-  readonly keyRoot = input.required<NoteIdentity>();
-  readonly scaleId = input<string>('major');
-  readonly activeChordRoot = input.required<NoteIdentity>();
-  readonly activeChordId = input<string>('maj7');
-  readonly activeChordBass = input<NoteIdentity | null>(null);
-  readonly activeVoicing = input<PianoVoicing | null>(null);
-
-  readonly reverseMode = input<boolean>(false);
-  readonly selectedMidiNotes = input<number[]>([]);
-  readonly highlightGuideTones = input<boolean>(false);
-  readonly previewChord = input<{ root: NoteIdentity; chordId: string } | null>(null);
-  readonly keyPick = output<number>();
+  readonly lang = this.store.lang;
+  readonly displayMode = this.store.displayMode;
+  readonly keyRoot = this.store.keyRoot;
+  readonly scaleId = this.store.scaleId;
+  readonly activeChordRoot = this.store.activeChordRoot;
+  readonly activeChordId = this.store.activeChordId;
+  readonly activeChordBass = this.store.activeChordBass;
+  readonly activeVoicing = this.store.activePianoVoicing;
+  readonly reverseMode = this.store.reverseMode;
+  readonly selectedMidiNotes = this.store.selectedPianoMidi;
+  readonly highlightGuideTones = this.store.guideTonesMode;
+  readonly previewChord = this.store.previewChord;
 
   readonly showScaleOverlay = signal<boolean>(true);
   readonly highlightVoicingOnly = signal<boolean>(false);
@@ -230,7 +224,7 @@ export class PianoKeyboardComponent {
   playKey(midi: number): void {
     this.audio.playNote(midi, 1.5, 0, 0.22, 'piano');
     if (this.reverseMode()) {
-      this.keyPick.emit(midi);
+      this.store.pickPianoKey(midi);
     }
   }
 }

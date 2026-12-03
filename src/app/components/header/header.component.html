@@ -12,57 +12,57 @@
   <nav class="nav-tabs">
     <button
       type="button"
-      [class.active]="activeTab() === 'explorer'"
-      (click)="tabChange.emit('explorer')">
+      [class.active]="store.activeTab() === 'explorer'"
+      (click)="store.setActiveTab('explorer')">
       {{ i18n.t('nav.explorer') }}
     </button>
     <button
       type="button"
-      [class.active]="activeTab() === 'songs'"
-      (click)="tabChange.emit('songs')">
+      [class.active]="store.activeTab() === 'songs'"
+      (click)="store.setActiveTab('songs')">
       {{ i18n.t('nav.songs') }}
     </button>
   </nav>
 
   <div class="controls-right">
     <div class="toggle-group" [title]="i18n.t('header.instrumentTitle')">
-      <button type="button" [class.active]="instrumentMode() === 'guitar'" (click)="instrumentModeChange.emit('guitar')">{{ i18n.t('header.guitar') }}</button>
-      <button type="button" [class.active]="instrumentMode() === 'bass'" (click)="instrumentModeChange.emit('bass')">{{ i18n.t('header.bass') }}</button>
-      <button type="button" [class.active]="instrumentMode() === 'piano'" (click)="instrumentModeChange.emit('piano')">{{ i18n.t('header.piano') }}</button>
+      <button type="button" [class.active]="store.instrumentMode() === 'guitar'" (click)="store.setInstrumentMode('guitar')">{{ i18n.t('header.guitar') }}</button>
+      <button type="button" [class.active]="store.instrumentMode() === 'bass'" (click)="store.setInstrumentMode('bass')">{{ i18n.t('header.bass') }}</button>
+      <button type="button" [class.active]="store.instrumentMode() === 'piano'" (click)="store.setInstrumentMode('piano')">{{ i18n.t('header.piano') }}</button>
     </div>
 
     <div class="toggle-group" [title]="i18n.t('header.noteLangTitle')">
-      <button type="button" [class.active]="lang() === 'FR'" (click)="langChange.emit('FR')">Do Ré Mi</button>
-      <button type="button" [class.active]="lang() === 'EN'" (click)="langChange.emit('EN')">C D E</button>
+      <button type="button" [class.active]="store.lang() === 'FR'" (click)="store.setLang('FR')">Do Ré Mi</button>
+      <button type="button" [class.active]="store.lang() === 'EN'" (click)="store.setLang('EN')">C D E</button>
     </div>
 
     <div class="toggle-group" [title]="i18n.t('header.displayModeTitle')">
-      <button type="button" [class.active]="displayMode() === 'NOTES'" (click)="displayModeChange.emit('NOTES')">{{ i18n.t('header.notes') }}</button>
-      <button type="button" [class.active]="displayMode() === 'INTERVALS'" (click)="displayModeChange.emit('INTERVALS')">{{ i18n.t('header.intervals') }}</button>
+      <button type="button" [class.active]="store.displayMode() === 'NOTES'" (click)="store.setDisplayMode('NOTES')">{{ i18n.t('header.notes') }}</button>
+      <button type="button" [class.active]="store.displayMode() === 'INTERVALS'" (click)="store.setDisplayMode('INTERVALS')">{{ i18n.t('header.intervals') }}</button>
     </div>
 
-    @if (instrumentMode() !== 'piano') {
+    @if (store.instrumentMode() !== 'piano') {
       <div class="toggle-group" [title]="i18n.t('header.stringsCountTip')">
-        @if (instrumentMode() === 'bass') {
-          <button type="button" [class.active]="!extendedStrings()" (click)="extendedStringsChange.emit(false)">4{{ i18n.t('header.stringsShort') }}</button>
-          <button type="button" [class.active]="extendedStrings()" (click)="extendedStringsChange.emit(true)">5{{ i18n.t('header.stringsShort') }}</button>
+        @if (store.instrumentMode() === 'bass') {
+          <button type="button" [class.active]="!store.extendedStrings()" (click)="store.setExtendedStrings(false)">4{{ i18n.t('header.stringsShort') }}</button>
+          <button type="button" [class.active]="store.extendedStrings()" (click)="store.setExtendedStrings(true)">5{{ i18n.t('header.stringsShort') }}</button>
         } @else {
-          <button type="button" [class.active]="!extendedStrings()" (click)="extendedStringsChange.emit(false)">6{{ i18n.t('header.stringsShort') }}</button>
-          <button type="button" [class.active]="extendedStrings()" (click)="extendedStringsChange.emit(true)">7{{ i18n.t('header.stringsShort') }}</button>
+          <button type="button" [class.active]="!store.extendedStrings()" (click)="store.setExtendedStrings(false)">6{{ i18n.t('header.stringsShort') }}</button>
+          <button type="button" [class.active]="store.extendedStrings()" (click)="store.setExtendedStrings(true)">7{{ i18n.t('header.stringsShort') }}</button>
         }
       </div>
 
-      <select class="tuning-select" [value]="selectedTuningId()" (change)="onTuningSelect($event)" [attr.aria-label]="i18n.t('header.tuningAria')">
-        @for (t of tunings(); track t.id) {
-          <option [value]="t.id" [selected]="t.id === selectedTuningId()">{{ t.name }}</option>
+      <select class="tuning-select" [value]="store.currentTuning().id" (change)="onTuningSelect($event)" [attr.aria-label]="i18n.t('header.tuningAria')">
+        @for (t of store.availableTunings(); track t.id) {
+          <option [value]="t.id" [selected]="t.id === store.currentTuning().id">{{ t.name }}</option>
         }
       </select>
 
       <button
         type="button"
         class="btn-lefty"
-        [class.active]="leftHanded()"
-        (click)="leftHandedChange.emit(!leftHanded())"
+        [class.active]="store.leftHanded()"
+        (click)="store.setLeftHanded(!store.leftHanded())"
         [title]="i18n.t('header.leftHandedTip')">
         ⇄ {{ i18n.t('header.leftHanded') }}
       </button>

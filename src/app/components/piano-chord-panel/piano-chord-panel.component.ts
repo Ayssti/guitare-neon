@@ -1,13 +1,12 @@
-import { Component, computed, effect, inject, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal } from '@angular/core';
 import {
-  DisplayMode,
-  NotationLang,
   NoteIdentity,
   PianoVoicing
 } from '../../models/music.models';
 import { MusicTheoryService } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
 
 interface MiniKey {
   midi: number;
@@ -41,18 +40,17 @@ const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
 export class PianoChordPanelComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
   private readonly audio = inject(AudioEngineService);
 
-  readonly chordRoot = input.required<NoteIdentity>();
-  readonly chordId = input<string>('maj7');
-  readonly chordBass = input<NoteIdentity | null>(null);
-  readonly lang = input<NotationLang>('FR');
-  readonly displayMode = input<DisplayMode>('NOTES');
-  readonly voiceLeading = input<boolean>(false);
-  readonly expanded = input<boolean>(false);
+  readonly chordRoot = this.store.activeChordRoot;
+  readonly chordId = this.store.activeChordId;
+  readonly chordBass = this.store.activeChordBass;
+  readonly lang = this.store.lang;
+  readonly displayMode = this.store.displayMode;
+  readonly voiceLeading = this.store.voiceLeadingMode;
+  readonly expanded = this.store.diagramExpanded;
 
-  readonly expandedChange = output<boolean>();
-  readonly voicingSelected = output<PianoVoicing | null>();
   private lastEmittedVoicing: PianoVoicing | null = null;
 
   readonly voicings = computed<PianoVoicing[]>(() =>
@@ -216,7 +214,7 @@ export class PianoChordPanelComponent {
       if (v) {
         this.lastEmittedVoicing = v;
       }
-      this.voicingSelected.emit(v);
+      this.store.setActivePianoVoicing(v);
     });
   }
 
@@ -249,7 +247,7 @@ export class PianoChordPanelComponent {
   }
 
   toggleExpanded(): void {
-    this.expandedChange.emit(!this.expanded());
+    this.store.toggleDiagramExpanded();
   }
 
   onInversionSelect(event: Event): void {

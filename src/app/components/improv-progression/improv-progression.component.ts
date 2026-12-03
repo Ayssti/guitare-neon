@@ -1,10 +1,12 @@
-import { Component, OnDestroy, computed, inject, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NotationLang, NoteIdentity, Song } from '../../models/music.models';
+import { NoteIdentity, Song } from '../../models/music.models';
 import { MusicTheoryService, ProgressionPreset, ProgressionScaleMatch } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { SongStorageService } from '../../services/song-storage.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
+import { SongPlayerStore } from '../../store/song-player.store';
 
 interface GeneratedStep {
   root: NoteIdentity;
@@ -23,21 +25,16 @@ interface GeneratedStep {
 export class ImprovProgressionComponent implements OnDestroy {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
+  private readonly songStore = inject(SongPlayerStore);
   private readonly audio = inject(AudioEngineService);
   private readonly storage = inject(SongStorageService);
 
-  readonly keyRoot = input.required<NoteIdentity>();
-  readonly scaleId = input<string>('major');
-  readonly lang = input<NotationLang>('FR');
-  readonly guideTonesEnabled = input<boolean>(false);
-  readonly voiceLeadingEnabled = input<boolean>(false);
-
-  readonly guideTonesChange = output<boolean>();
-  readonly voiceLeadingChange = output<boolean>();
-  readonly chordFocus = output<{ root: NoteIdentity; chordId: string }>();
-  readonly previewChordChange = output<{ root: NoteIdentity; chordId: string } | null>();
-  readonly applyScale = output<{ root: NoteIdentity; scaleId: string }>();
-  readonly openInPlayer = output<string>();
+  readonly keyRoot = this.store.keyRoot;
+  readonly scaleId = this.store.scaleId;
+  readonly lang = this.store.lang;
+  readonly guideTonesEnabled = this.store.guideTonesMode;
+  readonly voiceLeadingEnabled = this.store.voiceLeadingMode;
 
   readonly selectedStyleId = signal<ProgressionPreset['styleId']>('jazz');
   readonly variantIdx = signal<number>(0);
@@ -148,7 +145,7 @@ export class ImprovProgressionComponent implements OnDestroy {
     const step = this.generatedSteps()[index];
     if (!step) return;
     this.activeStepIdx.set(index);
-    this.chordFocus.emit({ root: step.root, chordId: step.chordId });
+    this.store.selectChord({ root: step.root, chordId: step.chordId });
     if (playAudio) {
       this.strumStep(step);
     }
@@ -173,7 +170,7 @@ export class ImprovProgressionComponent implements OnDestroy {
 
   stop(): void {
     this.isPlaying.set(false);
-    this.previewChordChange.emit(null);
+    this.store.setPreviewChord(null);
     if (this.timeoutId) {
       clearTimeout(this.timeoutId);
       this.timeoutId = null;
@@ -205,11 +202,11 @@ export class ImprovProgressionComponent implements OnDestroy {
 
     if (beat === 0) {
       this.activeStepIdx.set(stepIdx);
-      this.chordFocus.emit({ root: step.root, chordId: step.chordId });
-      this.previewChordChange.emit(null);
+      this.store.selectChord({ root: step.root, chordId: step.chordId });
+      this.store.setPreviewChord(null);
     } else if (beat === 3 && nextStep && steps.length > 1) {
       // Prévisualisation du prochain accord 1 temps avant le changement
-      this.previewChordChange.emit({ root: nextStep.root, chordId: nextStep.chordId });
+      this.store.setPreviewChord({ root: nextStep.root, chordId: nextStep.chordId });
     }
 
     if (this.chordsEnabled) {
@@ -449,6 +446,6 @@ export class ImprovProgressionComponent implements OnDestroy {
     const existing = this.storage.loadSongs();
     this.storage.saveSongs([newSong, ...existing]);
     this.stop();
-    this.openInPlayer.emit(songId);
+    this.songStore.openSongInPlayer(songId);
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "guitare-neon",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "GuitareNeon - Interactive Guitar & Piano Music Theory, MP3 Chord Analyzer & Improvisation Workstation (Angular 22 + Tauri 2)",
   "author": "GuitareNeon",
   "scripts": {
@@ -24,6 +24,7 @@
     "@angular/core": "^22.0.0",
     "@angular/forms": "^22.0.0",
     "@angular/platform-browser": "^22.0.0",
+    "@ngrx/signals": "^22.0.1",
     "onnxruntime-web": "^1.31.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.8.0"

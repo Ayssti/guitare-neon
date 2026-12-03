@@ -196,13 +196,13 @@
         <div class="info-block">
           <span class="blk-label">{{ i18n.t('circle.neighbors') }}</span>
           <div class="chips-row">
-            <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().subdominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
+            <button type="button" class="chip cyan" (click)="store.selectKeyAndScale({ root: harmonyInfo().subdominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
               IV · {{ theory.formatNote(harmonyInfo().subdominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
             </button>
-            <button type="button" class="chip cyan" (click)="keySelect.emit({ root: harmonyInfo().dominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
+            <button type="button" class="chip cyan" (click)="store.selectKeyAndScale({ root: harmonyInfo().dominant, scaleId: isMinorMode() ? 'natural_minor' : 'major' })">
               V · {{ theory.formatNote(harmonyInfo().dominant, lang()) }}{{ isMinorMode() ? 'm' : '' }}
             </button>
-            <button type="button" class="chip violet" (click)="keySelect.emit(harmonyInfo().relative)">
+            <button type="button" class="chip violet" (click)="store.selectKeyAndScale(harmonyInfo().relative)">
               {{ i18n.t('circle.relative') }} · {{ theory.formatNote(harmonyInfo().relative.root, lang()) }}{{ harmonyInfo().relative.scaleId === 'natural_minor' ? 'm' : '' }}
             </button>
           </div>

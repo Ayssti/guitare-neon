@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ayssti.github.io/guitare-neon/sitemap.xml

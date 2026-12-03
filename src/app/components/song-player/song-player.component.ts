@@ -1,6 +1,6 @@
-import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { InstrumentMode, NotationLang, NoteIdentity, Song, SongMeasure, TuningDefinition } from '../../models/music.models';
+import { NoteIdentity, Song, SongMeasure } from '../../models/music.models';
 import { MusicTheoryService, ProgressionScaleMatch } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { SongStorageService } from '../../services/song-storage.service';
@@ -9,16 +9,10 @@ import { AudioAnalysisService } from '../../services/audio-analysis.service';
 import { AudioPitchShifter } from '../../services/audio-pitch-shifter';
 import { I18nService } from '../../services/i18n.service';
 import { SongLibraryComponent } from '../song-library/song-library.component';
+import { AppStore } from '../../store/app.store';
+import { ActiveSongState, SongPlayerStore } from '../../store/song-player.store';
 
-export interface ActiveSongState {
-  keyRoot: NoteIdentity;
-  scaleId: string;
-  chordRoot: NoteIdentity;
-  chordId: string;
-  chordBass?: NoteIdentity | null;
-  capoFret?: number;
-  previewChord?: { root: NoteIdentity; chordId: string } | null;
-}
+export type { ActiveSongState };
 
 export type SectionKind = 'intro' | 'verse' | 'prechorus' | 'chorus' | 'bridge' | 'outro' | 'default';
 
@@ -42,6 +36,8 @@ export interface SongSectionGroup {
 export class SongPlayerComponent implements OnInit, OnDestroy {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
+  readonly songStore = inject(SongPlayerStore);
   private readonly audio = inject(AudioEngineService);
   private readonly storage = inject(SongStorageService);
   private readonly audioStorage = inject(AudioStorageService);
@@ -49,17 +45,21 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
 
   readonly sectionsContainer = viewChild<ElementRef<HTMLDivElement>>('sectionsContainer');
 
-  readonly lang = input<NotationLang>('FR');
-  readonly tuning = input.required<TuningDefinition>();
-  readonly instrumentMode = input<InstrumentMode>('guitar');
-  readonly initialSongId = input<string | null>(null);
-  readonly voiceLeadingEnabled = input<boolean>(false);
-  readonly voiceLeadingChange = output<boolean>();
-  readonly stateSync = output<ActiveSongState>();
+  readonly lang = this.store.lang;
+  readonly tuning = this.store.currentTuning;
+  readonly instrumentMode = this.store.instrumentMode;
+  readonly voiceLeadingEnabled = this.store.voiceLeadingMode;
+
+  readonly initialSongId = this.songStore.pendingSongId;
+  readonly selectedSongId = this.songStore.selectedSongId;
+  readonly currentMeasureIdx = this.songStore.currentMeasureIdx;
+  readonly viewMode = this.songStore.viewMode;
+  readonly transposeSemitones = this.songStore.transposeSemitones;
+  readonly capoFret = this.songStore.capoFret;
+  readonly compatibleScalesScope = this.songStore.compatibleScalesScope;
+  readonly manualScaleOverride = this.songStore.manualScaleOverride;
 
   readonly songs = signal<Song[]>([]);
-  readonly selectedSongId = signal<string>('');
-  readonly currentMeasureIdx = signal<number>(0);
   readonly currentBeat = signal<number>(0);
   readonly isPlaying = signal<boolean>(false);
 
@@ -75,10 +75,6 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
   readonly showTransposeBar = signal<boolean>(false);
   readonly showKeyEditor = signal<boolean>(false);
   readonly showCompatibleScales = signal<boolean>(false);
-  readonly compatibleScalesScope = signal<'section' | 'song'>('section');
-  readonly manualScaleOverride = signal<{ root: NoteIdentity; scaleId: string } | null>(null);
-  readonly transposeSemitones = signal<number>(0);
-  readonly capoFret = signal<number>(0);
   readonly capoOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   quickText = '';
   readonly editingMeasureIdx = signal<number | null>(null);
@@ -92,7 +88,6 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
   readonly youtubeError = signal<string>('');
 
   // Vue structurée
-  readonly viewMode = signal<'structured' | 'grid'>('structured');
   readonly collapsedSections = signal<Set<number>>(new Set());
   readonly loopedSectionIdx = signal<number | null>(null);
 
@@ -328,7 +323,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
         ? (displayShift ? this.theory.transposeNote(parsedChord.bass, displayShift) : parsedChord.bass)
         : null;
 
-      this.stateSync.emit({
+      this.songStore.syncActiveSongState({
         keyRoot,
         scaleId,
         chordRoot,
@@ -343,9 +338,9 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
   applySuggestedScale(sc: ProgressionScaleMatch): void {
     const cur = this.manualScaleOverride();
     if (cur && cur.root.pitchClass === sc.root.pitchClass && cur.scaleId === sc.scaleId) {
-      this.manualScaleOverride.set(null);
+      this.songStore.setManualScaleOverride(null);
     } else {
-      this.manualScaleOverride.set({ root: sc.root, scaleId: sc.scaleId });
+      this.songStore.setManualScaleOverride({ root: sc.root, scaleId: sc.scaleId });
     }
   }
 
@@ -354,14 +349,20 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     this.songs.set(loaded);
     const requested = this.initialSongId();
     if (requested && loaded.some(s => s.id === requested)) {
+      this.songStore.clearPendingSongId();
       this.selectSong(requested);
+      return;
+    }
+    const persistedId = this.selectedSongId();
+    if (persistedId && loaded.some(s => s.id === persistedId)) {
+      this.selectSong(persistedId, true);
     } else if (loaded.length > 0) {
       this.selectSong(loaded[0].id);
     }
   }
 
   ngOnDestroy(): void {
-    this.stop();
+    this.pause();
     this.unloadAudioElement();
   }
 
@@ -376,25 +377,29 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     return 'default';
   }
 
-  selectSong(id: string): void {
-    this.stop();
-    this.selectedSongId.set(id);
-    this.currentMeasureIdx.set(0);
+  selectSong(id: string, preservePersistedState = false): void {
+    if (preservePersistedState) {
+      this.pause();
+      this.songStore.setSelectedSongId(id);
+    } else {
+      this.stop();
+      this.songStore.resetForSongSelection(id);
+    }
     this.currentBeat.set(0);
     this.editingMeasureIdx.set(null);
     this.collapsedSections.set(new Set());
     this.loopedSectionIdx.set(null);
     this.showMp3Calibration.set(false);
     this.showKeyEditor.set(false);
-    this.manualScaleOverride.set(null);
-    this.transposeSemitones.set(0);
-    this.capoFret.set(0);
     this.importError.set('');
     this.syncQuickTextFromSong();
 
     const song = this.activeSong();
     if (song) {
       this.initialSongBpm.set(song.audioOriginalBpm || song.bpm);
+      if (this.currentMeasureIdx() >= song.measures.length) {
+        this.songStore.setCurrentMeasureIdx(0);
+      }
     }
 
     if (song?.audioTrackId) {
@@ -413,7 +418,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
       this.metronomeEnabled = true;
     }
 
-    this.emitMeasureState(0, false);
+    this.emitMeasureState(this.currentMeasureIdx(), false);
   }
 
   private computeAudioRate(song: Song): number {
@@ -475,7 +480,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
             this.lastLoopSeekMs = performance.now();
             audio.currentTime = startSec;
             this.audioCurrentTime.set(startSec);
-            this.currentMeasureIdx.set(sec.startIdx);
+            this.songStore.setCurrentMeasureIdx(sec.startIdx);
             this.currentBeat.set(0);
             this.lastSyncedMeasure = -1;
             this.lastSyncedBeat = -1;
@@ -487,7 +492,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
           this.lastLoopSeekMs = performance.now();
           audio.currentTime = 0;
           this.audioCurrentTime.set(0);
-          this.currentMeasureIdx.set(0);
+          this.songStore.setCurrentMeasureIdx(0);
           this.currentBeat.set(0);
           this.lastSyncedMeasure = -1;
           this.lastSyncedBeat = -1;
@@ -635,7 +640,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
   }
 
   jumpToMeasure(index: number): void {
-    this.currentMeasureIdx.set(index);
+    this.songStore.setCurrentMeasureIdx(index);
     this.currentBeat.set(0);
 
     if (this.audioEl && this.hasAudioLoaded()) {
@@ -734,7 +739,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     this.pause();
     const loopSecIdx = this.loopedSectionIdx();
     const startIdx = loopSecIdx !== null ? (this.songSections()[loopSecIdx]?.startIdx ?? 0) : 0;
-    this.currentMeasureIdx.set(startIdx);
+    this.songStore.setCurrentMeasureIdx(startIdx);
     this.currentBeat.set(0);
     this.lastSyncedMeasure = -1;
     this.lastSyncedBeat = -1;
@@ -847,7 +852,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     const beatChanged = beatInMeasure !== this.lastSyncedBeat || measureChanged;
 
     if (measureChanged) {
-      this.currentMeasureIdx.set(measureIdx);
+      this.songStore.setCurrentMeasureIdx(measureIdx);
       this.lastSyncedMeasure = measureIdx;
       this.emitMeasureState(measureIdx, triggerAudioCues && this.accompanimentEnabled);
       this.scrollMeasureIntoView(measureIdx);
@@ -915,18 +920,17 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
 
   adjustTranspose(delta: number): void {
     const next = Math.max(-12, Math.min(12, this.transposeSemitones() + delta));
-    this.transposeSemitones.set(next);
+    this.songStore.setTransposeSemitones(next);
     this.pitchShifter?.setSemitones(next);
   }
 
   resetTransposeAndCapo(): void {
-    this.transposeSemitones.set(0);
-    this.capoFret.set(0);
+    this.songStore.resetTransposeAndCapo();
     this.pitchShifter?.setSemitones(0);
   }
 
   setCapo(fret: number): void {
-    this.capoFret.set(Math.max(0, Math.min(9, Number(fret) || 0)));
+    this.songStore.setCapoFret(fret);
   }
 
   onSongKeyRootChange(newKeyRoot: string): void {
@@ -961,7 +965,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
         m.keyRoot = this.theory.transposeRootString(m.keyRoot, shift);
       }
     }
-    this.transposeSemitones.set(0);
+    this.songStore.setTransposeSemitones(0);
     this.saveChanges();
   }
 
@@ -1312,7 +1316,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
 
       this.initialSongBpm.set(analysis.bpm);
       this.applyAudioPlaybackRate();
-      this.currentMeasureIdx.set(0);
+      this.songStore.setCurrentMeasureIdx(0);
       this.currentBeat.set(0);
       this.editingMeasureIdx.set(null);
       this.collapsedSections.set(new Set());
@@ -1414,8 +1418,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     if (filtered.length === 0) {
       this.stop();
       this.unloadAudioElement();
-      this.selectedSongId.set('');
-      this.currentMeasureIdx.set(0);
+      this.songStore.resetForSongSelection('');
       this.currentBeat.set(0);
       this.showLibrary.set(false);
       return;
@@ -1440,7 +1443,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
       if (loopSecIdx !== null) {
         const sec = this.songSections()[loopSecIdx];
         if (sec && measureIdx >= sec.endIdx) {
-          this.currentMeasureIdx.set(sec.startIdx);
+          this.songStore.setCurrentMeasureIdx(sec.startIdx);
           this.scrollMeasureIntoView(sec.startIdx);
           this.triggerBeat();
           return;
@@ -1450,14 +1453,14 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
       const nextMeasure = measureIdx + 1;
       if (nextMeasure >= song.measures.length) {
         if (this.loopEnabled) {
-          this.currentMeasureIdx.set(0);
+          this.songStore.setCurrentMeasureIdx(0);
           this.scrollMeasureIntoView(0);
         } else {
           this.stop();
           return;
         }
       } else {
-        this.currentMeasureIdx.set(nextMeasure);
+        this.songStore.setCurrentMeasureIdx(nextMeasure);
         this.scrollMeasureIntoView(nextMeasure);
       }
     } else {
@@ -1487,7 +1490,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     const chordId = parsedChord ? parsedChord.chordId : 'maj';
     const chordBass = parsedChord?.bass ?? null;
 
-    this.stateSync.emit({
+    this.songStore.syncActiveSongState({
       keyRoot,
       scaleId: ctx.scaleId,
       chordRoot,
@@ -1597,7 +1600,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     }
     if (this.editingMeasureIdx() === index) this.editingMeasureIdx.set(null);
     if (this.currentMeasureIdx() >= song.measures.length) {
-      this.currentMeasureIdx.set(song.measures.length - 1);
+      this.songStore.setCurrentMeasureIdx(song.measures.length - 1);
     }
     this.saveChanges();
   }
@@ -1694,7 +1697,7 @@ export class SongPlayerComponent implements OnInit, OnDestroy {
     if (measures.length === 0) return;
 
     song.measures = measures;
-    this.currentMeasureIdx.set(0);
+    this.songStore.setCurrentMeasureIdx(0);
     this.loopedSectionIdx.set(null);
     this.saveChanges();
   }

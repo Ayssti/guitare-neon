@@ -12,10 +12,10 @@
     </div>
 
     <div class="reverse-actions">
-      <button type="button" class="btn-play" (click)="playSelected.emit()" [disabled]="midiNotes().length === 0">
+      <button type="button" class="btn-play" (click)="store.playReverseNotes()" [disabled]="midiNotes().length === 0">
         {{ i18n.t('reverse.play') }}
       </button>
-      <button type="button" (click)="clearSelected.emit()" [disabled]="midiNotes().length === 0">
+      <button type="button" (click)="store.clearReverseNotes()" [disabled]="midiNotes().length === 0">
         {{ i18n.t('reverse.clear') }}
       </button>
     </div>
@@ -32,7 +32,7 @@
                 type="button"
                 class="match-pill"
                 [class.primary]="$index === 0"
-                (click)="applyChord.emit({ root: m.root, chordId: m.chordId, bass: m.bass })"
+                (click)="store.applyReverseChord({ root: m.root, chordId: m.chordId, bass: m.bass })"
                 [title]="i18n.t('reverse.applyChordTip')">
                 <strong>{{ formatMatch(m) }}</strong>
                 @if (m.omittedFifth) {
@@ -54,7 +54,7 @@
               <button
                 type="button"
                 class="scale-pill"
-                (click)="applyScale.emit({ root: sc.root, scaleId: sc.scale.id })"
+                (click)="store.applyReverseScale({ root: sc.root, scaleId: sc.scale.id })"
                 [title]="i18n.t('reverse.applyScaleTip')">
                 {{ theory.formatNote(sc.root, lang()) }} {{ i18n.lang() === 'fr' ? sc.scale.nameFr : sc.scale.nameEn }}
               </button>

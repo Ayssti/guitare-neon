@@ -1,16 +1,12 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
-  ChordVoicing,
-  DisplayMode,
   HarmonicRole,
-  InstrumentMode,
-  NotationLang,
-  NoteIdentity,
-  TuningDefinition
+  InstrumentMode
 } from '../../models/music.models';
 import { MusicTheoryService } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
 
 interface CellDisplay {
   midi: number;
@@ -36,24 +32,23 @@ type FretRange = 'all' | '0-5' | '5-10' | '9-14' | '12-18';
 export class FretboardComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
   private readonly audio = inject(AudioEngineService);
 
-  readonly tuning = input.required<TuningDefinition>();
-  readonly instrumentMode = input<InstrumentMode>('guitar');
-  readonly lang = input<NotationLang>('FR');
-  readonly displayMode = input<DisplayMode>('NOTES');
-  readonly keyRoot = input.required<NoteIdentity>();
-  readonly scaleId = input<string>('major');
-  readonly activeChordRoot = input.required<NoteIdentity>();
-  readonly activeChordId = input<string>('maj7');
-  readonly activeVoicing = input<ChordVoicing | null>(null);
-  readonly leftHanded = input<boolean>(false);
-  readonly previewChord = input<{ root: NoteIdentity; chordId: string } | null>(null);
-
-  readonly reverseMode = input<boolean>(false);
-  readonly selectedFrets = input<(number | null)[]>([null, null, null, null, null, null]);
-  readonly highlightGuideTones = input<boolean>(false);
-  readonly fretPick = output<{ stringIdx: number; fret: number; midi: number }>();
+  readonly tuning = this.store.currentTuning;
+  readonly instrumentMode = this.store.instrumentMode;
+  readonly lang = this.store.lang;
+  readonly displayMode = this.store.displayMode;
+  readonly keyRoot = this.store.keyRoot;
+  readonly scaleId = this.store.scaleId;
+  readonly activeChordRoot = this.store.activeChordRoot;
+  readonly activeChordId = this.store.activeChordId;
+  readonly activeVoicing = this.store.activeVoicing;
+  readonly leftHanded = this.store.leftHanded;
+  readonly previewChord = this.store.previewChord;
+  readonly reverseMode = this.store.reverseMode;
+  readonly selectedFrets = this.store.selectedGuitarFrets;
+  readonly highlightGuideTones = this.store.guideTonesMode;
 
   readonly frets = Array.from({ length: 19 }, (_, i) => i); // 0..18
   readonly displayedFrets = computed<number[]>(() =>
@@ -248,7 +243,7 @@ export class FretboardComponent {
     const mode: InstrumentMode = this.instrumentMode() === 'bass' ? 'bass' : 'guitar';
     this.audio.playNote(midi, mode === 'bass' ? 1.55 : 1.35, 0, mode === 'bass' ? 0.28 : 0.22, mode);
     if (this.reverseMode()) {
-      this.fretPick.emit({ stringIdx, fret, midi });
+      this.store.pickGuitarFret({ stringIdx, fret, midi });
     }
   }
 }

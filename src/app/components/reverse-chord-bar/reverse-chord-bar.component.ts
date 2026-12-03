@@ -1,7 +1,7 @@
-import { Component, computed, inject, input, output } from '@angular/core';
-import { NotationLang, NoteIdentity } from '../../models/music.models';
+import { Component, computed, inject } from '@angular/core';
 import { CompatibleScaleMatch, MusicTheoryService, ReverseChordMatch } from '../../services/music-theory.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
 
 @Component({
   selector: 'app-reverse-chord-bar',
@@ -11,14 +11,10 @@ import { I18nService } from '../../services/i18n.service';
 export class ReverseChordBarComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
 
-  readonly midiNotes = input<number[]>([]);
-  readonly lang = input<NotationLang>('FR');
-
-  readonly playSelected = output<void>();
-  readonly clearSelected = output<void>();
-  readonly applyChord = output<{ root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }>();
-  readonly applyScale = output<{ root: NoteIdentity; scaleId: string }>();
+  readonly midiNotes = this.store.reverseMidiNotes;
+  readonly lang = this.store.lang;
 
   readonly sortedNoteNames = computed<string[]>(() => {
     const sorted = [...this.midiNotes()].sort((a, b) => a - b);

@@ -16,7 +16,7 @@
         type="button"
         class="btn-guide"
         [class.active]="guideTonesEnabled()"
-        (click)="guideTonesChange.emit(!guideTonesEnabled())"
+        (click)="store.setGuideTonesMode(!guideTonesEnabled())"
         [title]="i18n.t('improv.guideTonesTip')">
         {{ i18n.t('improv.guideTones') }}
       </button>
@@ -24,7 +24,7 @@
         type="button"
         class="btn-vl"
         [class.active]="voiceLeadingEnabled()"
-        (click)="voiceLeadingChange.emit(!voiceLeadingEnabled())"
+        (click)="store.setVoiceLeadingMode(!voiceLeadingEnabled())"
         [title]="i18n.t('vl.tip')">
         {{ i18n.t('vl.btn') }}
       </button>
@@ -51,7 +51,7 @@
             type="button"
             class="cs-pill"
             [class.active]="sc.root.pitchClass === keyRoot().pitchClass && sc.scaleId === scaleId()"
-            (click)="applyScale.emit({ root: sc.root, scaleId: sc.scaleId })">
+            (click)="store.applyScaleOnly({ root: sc.root, scaleId: sc.scaleId })">
             <span>{{ theory.formatNote(sc.root, lang()) }} {{ i18n.lang() === 'fr' ? sc.scaleNameFr : sc.scaleNameEn }}</span>
             <span class="cs-pct">{{ sc.coveragePct }}%</span>
           </button>

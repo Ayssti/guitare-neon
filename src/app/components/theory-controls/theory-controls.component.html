@@ -3,7 +3,7 @@
   <div class="panel panel-scale">
     <div class="panel-header">
       <h2><span class="panel-dot dot-cyan"></span>{{ i18n.t('theory.keyScale') }}</h2>
-      <button type="button" class="btn-accent" (click)="playScale.emit()">{{ i18n.t('theory.listenScale') }}</button>
+      <button type="button" class="btn-accent" (click)="store.playCurrentScale()">{{ i18n.t('theory.listenScale') }}</button>
     </div>
 
     <div class="selectors-row">
@@ -104,7 +104,7 @@
         <span class="highlight-chord">{{ theory.formatChordName(activeChordRoot(), activeChordId(), lang(), activeChordBass()) }}</span>
         <span class="roman-pill active-roman">{{ activeChordRoman() }}</span>
       </h2>
-      <button type="button" class="btn-accent btn-warm" (click)="playChord.emit()">{{ i18n.t('theory.arpeggiate') }}</button>
+      <button type="button" class="btn-accent btn-warm" (click)="store.playCurrentChord()">{{ i18n.t('theory.arpeggiate') }}</button>
     </div>
 
     <div class="selectors-row">
@@ -205,8 +205,8 @@
     <div class="panel-header">
       <h2><span class="panel-dot dot-violet"></span>{{ i18n.t('theory.diatonicOf') }} {{ theory.formatNote(keyRoot(), lang()) }} {{ i18n.lang() === 'fr' ? currentScale().nameFr : currentScale().nameEn }}</h2>
       <div class="toggle-mini">
-        <button type="button" [class.active]="!useSeventhChords()" (click)="seventhToggleChange.emit(false)">{{ i18n.t('theory.triads3') }}</button>
-        <button type="button" [class.active]="useSeventhChords()" (click)="seventhToggleChange.emit(true)">{{ i18n.t('theory.tetrads7') }}</button>
+        <button type="button" [class.active]="!useSeventhChords()" (click)="store.setUseSeventhChords(false)">{{ i18n.t('theory.triads3') }}</button>
+        <button type="button" [class.active]="useSeventhChords()" (click)="store.setUseSeventhChords(true)">{{ i18n.t('theory.tetrads7') }}</button>
       </div>
     </div>
 
@@ -216,7 +216,7 @@
           type="button"
           class="diatonic-card"
           [class.selected]="dc.root.pitchClass === activeChordRoot().pitchClass && dc.chordId === activeChordId()"
-          (click)="chordSelect.emit({ root: dc.root, chordId: dc.chordId })">
+          (click)="store.selectChord({ root: dc.root, chordId: dc.chordId })">
           @let parts = theory.formatChordParts(dc.root, dc.chordId, lang());
           <span class="roman">{{ dc.roman }}</span>
           <strong class="chord-label">

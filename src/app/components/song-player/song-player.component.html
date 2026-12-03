@@ -97,7 +97,7 @@
       <button
         type="button"
         [class.active-btn]="voiceLeadingEnabled()"
-        (click)="voiceLeadingChange.emit(!voiceLeadingEnabled())"
+        (click)="store.setVoiceLeadingMode(!voiceLeadingEnabled())"
         [title]="i18n.t('vl.tip')">
         {{ i18n.t('vl.btn') }}
       </button>
@@ -213,18 +213,18 @@
           <button
             type="button"
             [class.active]="compatibleScalesScope() === 'section'"
-            (click)="compatibleScalesScope.set('section')">
+            (click)="songStore.setCompatibleScalesScope('section')">
             {{ i18n.t('scales.scopeSection') }}
           </button>
           <button
             type="button"
             [class.active]="compatibleScalesScope() === 'song'"
-            (click)="compatibleScalesScope.set('song')">
+            (click)="songStore.setCompatibleScalesScope('song')">
             {{ i18n.t('scales.scopeSong') }}
           </button>
         </div>
         @if (manualScaleOverride()) {
-          <button type="button" class="btn-tiny active" (click)="manualScaleOverride.set(null)">
+          <button type="button" class="btn-tiny active" (click)="songStore.setManualScaleOverride(null)">
             ↺ {{ i18n.t('scales.resetSongKey') }}
           </button>
         }
@@ -440,8 +440,8 @@
         </button>
 
         <div class="view-switcher">
-          <button type="button" [class.active]="viewMode() === 'structured'" (click)="viewMode.set('structured')">{{ i18n.t('player.viewSections') }}</button>
-          <button type="button" [class.active]="viewMode() === 'grid'" (click)="viewMode.set('grid')">{{ i18n.t('player.viewGrid') }}</button>
+          <button type="button" [class.active]="viewMode() === 'structured'" (click)="songStore.setViewMode('structured')">{{ i18n.t('player.viewSections') }}</button>
+          <button type="button" [class.active]="viewMode() === 'grid'" (click)="songStore.setViewMode('grid')">{{ i18n.t('player.viewGrid') }}</button>
         </div>
       </div>
     </div>

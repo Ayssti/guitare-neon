@@ -1,9 +1,6 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   ChordDefinition,
-  DiatonicChord,
-  InstrumentMode,
-  NotationLang,
   NoteIdentity,
   ScaleDefinition
 } from '../../models/music.models';
@@ -16,6 +13,7 @@ import {
 } from '../../services/music-theory.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { I18nService } from '../../services/i18n.service';
+import { AppStore } from '../../store/app.store';
 
 @Component({
   selector: 'app-theory-controls',
@@ -25,28 +23,20 @@ import { I18nService } from '../../services/i18n.service';
 export class TheoryControlsComponent {
   readonly theory = inject(MusicTheoryService);
   readonly i18n = inject(I18nService);
+  readonly store = inject(AppStore);
   private readonly audio = inject(AudioEngineService);
 
-  readonly lang = input<NotationLang>('FR');
-  readonly instrumentMode = input<InstrumentMode>('guitar');
-  readonly keyRoot = input.required<NoteIdentity>();
-  readonly scaleId = input<string>('major');
-  readonly scaleNotes = input<NoteIdentity[]>([]);
-  readonly diatonicChords = input<DiatonicChord[]>([]);
-  readonly useSeventhChords = input<boolean>(true);
-
-  readonly activeChordRoot = input.required<NoteIdentity>();
-  readonly activeChordId = input<string>('maj7');
-  readonly activeChordBass = input<NoteIdentity | null>(null);
-  readonly activeChordNotes = input<NoteIdentity[]>([]);
-
-  readonly keyRootChange = output<NoteIdentity>();
-  readonly scaleIdChange = output<string>();
-  readonly applyScaleShortcut = output<{ root: NoteIdentity; scaleId: string }>();
-  readonly seventhToggleChange = output<boolean>();
-  readonly chordSelect = output<{ root: NoteIdentity; chordId: string; bass?: NoteIdentity | null }>();
-  readonly playScale = output<void>();
-  readonly playChord = output<void>();
+  readonly lang = this.store.lang;
+  readonly instrumentMode = this.store.instrumentMode;
+  readonly keyRoot = this.store.keyRoot;
+  readonly scaleId = this.store.scaleId;
+  readonly scaleNotes = this.store.scaleNotes;
+  readonly diatonicChords = this.store.diatonicChords;
+  readonly useSeventhChords = this.store.useSeventhChords;
+  readonly activeChordRoot = this.store.activeChordRoot;
+  readonly activeChordId = this.store.activeChordId;
+  readonly activeChordBass = this.store.activeChordBass;
+  readonly activeChordNotes = this.store.activeChordNotes;
 
   readonly currentScale = computed<ScaleDefinition>(() =>
     this.theory.getScaleById(this.scaleId())
@@ -86,21 +76,21 @@ export class TheoryControlsComponent {
   }
 
   pickScaleShortcut(item: ScaleShortcutItem): void {
-    this.applyScaleShortcut.emit({ root: item.root, scaleId: item.scaleId });
+    this.store.selectKeyAndScale({ root: item.root, scaleId: item.scaleId });
   }
 
   pickSuggestion(item: ChordSuggestionItem): void {
-    this.chordSelect.emit({ root: item.root, chordId: item.chordId });
-    this.playChord.emit();
+    this.store.selectChord({ root: item.root, chordId: item.chordId });
+    this.store.playCurrentChord();
   }
 
   onKeyRootSelect(event: Event): void {
     const idx = Number((event.target as HTMLSelectElement).value);
-    this.keyRootChange.emit(this.theory.roots[idx]);
+    this.store.setKeyRoot(this.theory.roots[idx]);
   }
 
   onScaleSelect(event: Event): void {
-    this.scaleIdChange.emit((event.target as HTMLSelectElement).value);
+    this.store.setScaleId((event.target as HTMLSelectElement).value);
   }
 
   onChordRootSelect(event: Event): void {
@@ -108,20 +98,20 @@ export class TheoryControlsComponent {
     const nextRoot = this.theory.roots[idx];
     const bass = this.activeChordBass();
     const keepBass = bass && bass.pitchClass !== nextRoot.pitchClass ? bass : null;
-    this.chordSelect.emit({ root: nextRoot, chordId: this.activeChordId(), bass: keepBass });
+    this.store.selectChord({ root: nextRoot, chordId: this.activeChordId(), bass: keepBass });
   }
 
   onChordQualitySelect(event: Event): void {
     const chordId = (event.target as HTMLSelectElement).value;
-    this.chordSelect.emit({ root: this.activeChordRoot(), chordId, bass: this.activeChordBass() });
+    this.store.selectChord({ root: this.activeChordRoot(), chordId, bass: this.activeChordBass() });
   }
 
   onChordBassSelect(event: Event): void {
     const idx = Number((event.target as HTMLSelectElement).value);
     const bass = idx >= 0 ? this.theory.roots[idx] : null;
     const effective = bass && bass.pitchClass !== this.activeChordRoot().pitchClass ? bass : null;
-    this.chordSelect.emit({ root: this.activeChordRoot(), chordId: this.activeChordId(), bass: effective });
-    this.playChord.emit();
+    this.store.selectChord({ root: this.activeChordRoot(), chordId: this.activeChordId(), bass: effective });
+    this.store.playCurrentChord();
   }
 
   getBassOptionLabel(note: NoteIdentity): string {
