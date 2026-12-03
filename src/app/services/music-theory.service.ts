@@ -927,8 +927,104 @@ export class MusicTheoryService {
     if (intervalLabel === '3' || intervalLabel === 'b3') return 'third';
     if (intervalLabel === '5' || intervalLabel === 'b5' || intervalLabel === '#5') return 'fifth';
     if (intervalLabel === '7' || intervalLabel === 'b7' || intervalLabel === 'bb7') return 'seventh';
-    if (['2', 'b2', '4', '#4', '6', 'b6', '9', '11', '13'].includes(intervalLabel)) return 'extension';
+    if (['2', 'b2', '#2', '4', '#4', '6', 'b6', '9', 'b9', '#9', '11', '#11', '13', 'b13'].includes(intervalLabel)) return 'extension';
     return 'scale';
+  }
+
+  /**
+   * Calcule l'intervalle théorique exact (ex: 'R', '2', 'b3', '#4', '5', 'b7') d'une note cible
+   * par rapport à une fondamentale de référence (théorie accords/gammes).
+   */
+  getIntervalLabelBetween(root: NoteIdentity, target: NoteIdentity): string {
+    const semitones = ((target.pitchClass - root.pitchClass) % 12 + 12) % 12;
+    if (semitones === 0) return 'R';
+
+    const degreeOffset = (target.letterIndex - root.letterIndex + 7) % 7;
+    const majorSemitones = [0, 2, 4, 5, 7, 9, 11];
+    let diff = semitones - majorSemitones[degreeOffset];
+    if (diff > 6) diff -= 12;
+    if (diff < -6) diff += 12;
+
+    if (degreeOffset > 0 && Math.abs(diff) <= 2) {
+      const degNum = String(degreeOffset + 1);
+      if (diff === 0) return degNum;
+      if (diff === 1) return `#${degNum}`;
+      if (diff === 2) return `##${degNum}`;
+      if (diff === -1) return `b${degNum}`;
+      return `bb${degNum}`;
+    }
+
+    const chromaticFallback = ['R', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+    return chromaticFallback[semitones];
+  }
+
+  /**
+   * Résout l'orthographe enharmonique, l'intervalle et le rôle harmonique de toute pitch-class
+   * jouée dans un voicing (note d'accord, basse slash ou extension ajoutée type 9/13 d'un Rootless).
+   */
+  describeVoicingPitchClass(
+    chordRoot: NoteIdentity,
+    chordId: string,
+    chordBass: NoteIdentity | null,
+    pitchClass: number
+  ): { note: NoteIdentity; intervalLabel: string; role: HarmonicRole; inChord: boolean; isSlashBass: boolean } {
+    const pc = ((pitchClass % 12) + 12) % 12;
+    const chordDef = this.getChordById(chordId);
+    const chordNotes = this.getChordNotes(chordRoot, chordId);
+    const chordIdx = chordNotes.findIndex(n => n.pitchClass === pc);
+
+    if (chordIdx >= 0) {
+      const intervalLabel = chordDef.intervalLabels[chordIdx];
+      return {
+        note: chordNotes[chordIdx],
+        intervalLabel,
+        role: this.getHarmonicRole(intervalLabel),
+        inChord: true,
+        isSlashBass: !!(chordBass && chordBass.pitchClass === pc && chordBass.pitchClass !== chordRoot.pitchClass)
+      };
+    }
+
+    if (chordBass && chordBass.pitchClass === pc) {
+      const intervalLabel = this.getIntervalLabelBetween(chordRoot, chordBass);
+      return {
+        note: chordBass,
+        intervalLabel,
+        role: 'extension',
+        inChord: false,
+        isSlashBass: true
+      };
+    }
+
+    const semitones = ((pc - chordRoot.pitchClass) % 12 + 12) % 12;
+    const tensionMap: Record<number, { degOffset: number; label: string }> = {
+      1: { degOffset: 1, label: 'b9' },
+      2: { degOffset: 1, label: '9' },
+      3: { degOffset: 1, label: '#9' },
+      5: { degOffset: 3, label: '11' },
+      6: { degOffset: 3, label: '#11' },
+      8: { degOffset: 5, label: 'b13' },
+      9: { degOffset: 5, label: '13' }
+    };
+    const tension = tensionMap[semitones];
+    if (tension) {
+      return {
+        note: this.spellInterval(chordRoot, tension.degOffset, semitones),
+        intervalLabel: tension.label,
+        role: 'extension',
+        inChord: false,
+        isSlashBass: false
+      };
+    }
+
+    const fallbackNote = this.transposeNote(chordRoot, semitones);
+    const intervalLabel = this.getIntervalLabelBetween(chordRoot, fallbackNote);
+    return {
+      note: fallbackNote,
+      intervalLabel,
+      role: this.getHarmonicRole(intervalLabel),
+      inChord: false,
+      isSlashBass: false
+    };
   }
 
   /**
@@ -1846,7 +1942,9 @@ export class MusicTheoryService {
   }
 
   /**
-   * Génère des voicings piano (slash, état fondamental, renversements, accord ouvert 2 mains, Drop 2, Shell, Jazz Rootless A/B).
+   * Génère des voicings piano théoriquement exacts et jouables dans la tessiture C2..C6 (36..84) :
+   * slash, état fondamental, renversements, accord ouvert 2 mains, Drop 2 (état fondamental),
+   * Shell Jazz et Jazz Rootless Type A / B (Bill Evans / Mark Levine).
    */
   generatePianoVoicings(
     root: NoteIdentity,
@@ -1858,101 +1956,244 @@ export class MusicTheoryService {
     const isFr = uiLang === 'fr';
     const baseMidi = 48 + root.pitchClass; // C3..B3
 
+    const fitRange = (notes: number[], lh?: number[]): { midiNotes: number[]; leftHandNotes?: number[] } => {
+      let arr = [...notes];
+      let left = lh ? [...lh] : undefined;
+      while (arr.length > 0 && Math.max(...arr) > 84 && Math.min(...arr) - 12 >= 36) {
+        arr = arr.map(n => n - 12);
+        if (left) left = left.map(n => n - 12);
+      }
+      while (arr.length > 0 && Math.min(...arr) < 36 && Math.max(...arr) + 12 <= 84) {
+        arr = arr.map(n => n + 12);
+        if (left) left = left.map(n => n + 12);
+      }
+      return left ? { midiNotes: arr, leftHandNotes: left } : { midiNotes: arr };
+    };
+
+    const splitHandsIfWide = (sorted: number[]): number[] | undefined => {
+      if (sorted.length <= 2) return undefined;
+      const totalSpan = sorted[sorted.length - 1] - sorted[0];
+      if (totalSpan <= 12) return undefined;
+      // Cherche une coupe naturelle MG / MD où chaque main couvre <= 12 demi-tons
+      for (let cut = 1; cut < sorted.length; cut++) {
+        const lhSpan = sorted[cut - 1] - sorted[0];
+        const rhSpan = sorted[sorted.length - 1] - sorted[cut];
+        if (lhSpan <= 11 && rhSpan <= 12) {
+          return sorted.slice(0, cut);
+        }
+      }
+      return [sorted[0]];
+    };
+
+    // Construction strictement ascendante de l'état fondamental
     const rootPos: number[] = [];
     chordDef.intervals.forEach((interval, idx) => {
       let note = baseMidi + interval;
-      if (idx > 0 && note <= rootPos[idx - 1]) {
+      while (idx > 0 && note <= rootPos[idx - 1]) {
         note += 12;
       }
       rootPos.push(note);
     });
 
+    // Pour l'accord 13e (R–3–5–b7–13), un étalement 2 mains R–b7 | 3–5–13 évite un écart injouable de 17 demi-tons à la MD
+    const rootPosPlayable = chordId === '13'
+      ? fitRange(
+          [
+            baseMidi,
+            baseMidi + 10,
+            baseMidi + 16,
+            baseMidi + 19,
+            baseMidi + 21
+          ],
+          [baseMidi, baseMidi + 10]
+        )
+      : fitRange(rootPos, splitHandsIfWide(rootPos));
+
     const voicings: PianoVoicing[] = [];
 
-    // 0. Accord Slash (MG = basse demandée, MD = accord compact)
+    // 0. Accord Slash (MG = basse demandée en C2..B2, MD = accord compact au-dessus)
     const activeBass = bass && bass.pitchClass !== root.pitchClass ? bass : null;
     if (activeBass) {
       const bassName = this.formatNote(activeBass, isFr ? 'FR' : 'EN');
-      let bassMidi = 36 + activeBass.pitchClass; // C2..B2
-      if (bassMidi < 38) bassMidi += 12;
-      const rhNotes = rootPos.map(n => (n <= bassMidi + 4 ? n + 12 : n));
+      const bassMidi = 36 + activeBass.pitchClass; // C2..B2 (36..47), entièrement visible sur le clavier C2..C6
+      const rhBase = chordId === '13'
+        ? [baseMidi + 4, baseMidi + 7, baseMidi + 10, baseMidi + 21]
+        : rootPos;
+      let rhNotes = rhBase.map(n => n);
+      while (rhNotes.length > 0 && rhNotes[0] <= bassMidi + 4) {
+        rhNotes = rhNotes.map(n => n + 12);
+      }
       const all = Array.from(new Set([bassMidi, ...rhNotes])).sort((a, b) => a - b);
+      const fitted = fitRange(all, [bassMidi]);
       voicings.push({
         name: isFr ? `Basse /${bassName} (MG + MD)` : `Slash /${bassName} (LH + RH)`,
-        midiNotes: all,
-        leftHandNotes: [bassMidi]
+        ...fitted,
+        kind: 'slash'
       });
     }
 
-    // 1. État fondamental & renversements
+    // 1. État fondamental
     voicings.push({
       name: isFr ? 'État fondamental' : 'Root position',
-      midiNotes: rootPos
+      ...rootPosPlayable,
+      kind: 'inversion',
+      inversionIndex: 0
     });
 
-    let prev = [...rootPos];
-    const maxInv = Math.min(3, rootPos.length - 1);
+    // 1b. Renversements strictement ascendants (basse garantie sur la 3e, 5e ou 7e/6e/9e)
+    const maxInv = Math.min(3, chordDef.intervals.length - 1);
     const invNames = isFr
       ? ['1er renversement', '2e renversement', '3e renversement']
       : ['1st inversion', '2nd inversion', '3rd inversion'];
-    for (let inv = 0; inv < maxInv; inv++) {
-      const next = [...prev.slice(1), prev[0] + 12];
-      const shifted = next[0] >= 64 ? next.map(n => n - 12) : next;
-      voicings.push({ name: invNames[inv], midiNotes: shifted });
-      prev = next;
+
+    for (let inv = 1; inv <= maxInv; inv++) {
+      const bassIv = chordDef.intervals[inv];
+      let invBassMidi = baseMidi + bassIv;
+      if (invBassMidi >= 64) invBassMidi -= 12;
+
+      let invNotes: number[];
+      if (chordDef.intervals.length <= 4) {
+        // Position serrée : toutes les autres classes de hauteur triées par distance ascendante au-dessus de la basse
+        const others = chordDef.intervals
+          .filter((_, i) => i !== inv)
+          .map(iv => ((iv - bassIv) % 12 + 12) % 12)
+          .sort((a, b) => a - b);
+        invNotes = [invBassMidi, ...others.map(d => invBassMidi + d)];
+      } else {
+        // Accords à 5 sons (9, maj9, m9, 7#9, 7b9, 13) : renversement serré des 4 sons de base + extension placée musicalement
+        const coreIvs = chordDef.intervals.slice(0, 4);
+        const extIv = chordDef.intervals[4];
+        const coreOthers = coreIvs
+          .filter((_, i) => i !== inv)
+          .map(iv => ((iv - bassIv) % 12 + 12) % 12)
+          .sort((a, b) => a - b);
+        const coreNotes = [invBassMidi, ...coreOthers.map(d => invBassMidi + d)];
+
+        let extMidi = invBassMidi + (((extIv - bassIv) % 12 + 12) % 12);
+        if (extMidi <= invBassMidi) extMidi += 12;
+
+        // Règles d'harmonie : la #9 doit toujours sonner au-dessus de la 3ce majeure ; la 13e au-dessus de la b7
+        if (chordId === '7#9') {
+          const thirdPc = (root.pitchClass + 4) % 12;
+          const thirdMidi = coreNotes.find(m => m % 12 === thirdPc) ?? invBassMidi;
+          while (extMidi <= thirdMidi) extMidi += 12;
+        } else if (chordId === '13') {
+          const seventhPc = (root.pitchClass + 10) % 12;
+          const seventhMidi = coreNotes.find(m => m % 12 === seventhPc) ?? invBassMidi;
+          while (extMidi <= seventhMidi) extMidi += 12;
+        }
+
+        invNotes = Array.from(new Set([...coreNotes, extMidi])).sort((a, b) => a - b);
+      }
+
+      const fitted = fitRange(invNotes, splitHandsIfWide(invNotes));
+      voicings.push({
+        name: invNames[inv - 1],
+        ...fitted,
+        kind: 'inversion',
+        inversionIndex: inv
+      });
     }
 
-    // 2. Accord ouvert (2 mains avec séparation MG / MD)
-    if (rootPos.length >= 3) {
-      const bassNote = baseMidi - 12 >= 36 ? baseMidi - 12 : baseMidi;
-      const upper = rootPos.map((n, i) => (i === 1 ? n + 12 : n)).sort((a, b) => a - b);
-      const spread = Array.from(new Set([bassNote, ...upper])).sort((a, b) => a - b);
+    // 2. Accord ouvert (2 mains équilibrées : basse MG en C2..B2 + structure ouverte jouable MD)
+    if (chordDef.intervals.length >= 3) {
+      const bassNote = baseMidi - 12 >= 36 ? baseMidi - 12 : baseMidi; // C2..B2
+      let openNotes: number[];
+      let openLh: number[];
+
+      if (chordDef.intervals.length === 3) {
+        // Triade ouverte : MG = Fondamentale, MD = Quinte + Fondamentale + Tierce (écart <= 9 demi-tons)
+        const fifth = baseMidi + chordDef.intervals[2];
+        const octaveRoot = baseMidi + 12;
+        const highThird = baseMidi + 12 + chordDef.intervals[1];
+        openNotes = Array.from(new Set([bassNote, fifth, octaveRoot, highThird])).sort((a, b) => a - b);
+        openLh = [bassNote];
+      } else if (chordId === '13') {
+        // 13e ouvert : MG = R + b7, MD = 3 + 5 + 13
+        openLh = [bassNote, bassNote + 10];
+        const rh = [baseMidi + 4, baseMidi + 7, baseMidi + 9];
+        openNotes = Array.from(new Set([...openLh, ...rh])).sort((a, b) => a - b);
+      } else if (chordDef.intervals.length === 4) {
+        // Tétrade ouverte : MG = Fondamentale, MD = 5 + 7(ou 6/9) + 3 haute (écart <= 10 demi-tons)
+        const fifth = baseMidi + chordDef.intervals[2];
+        let fourthTone = baseMidi + chordDef.intervals[3];
+        if (fourthTone <= fifth) fourthTone += 12;
+        let highThird = baseMidi + chordDef.intervals[1];
+        while (highThird <= fourthTone) highThird += 12;
+        openLh = [bassNote];
+        openNotes = Array.from(new Set([bassNote, fifth, fourthTone, highThird])).sort((a, b) => a - b);
+      } else {
+        // 5 sons (9, maj9, m9, 7b9, 7#9) : MG = R + 5 (ou R), MD = 3 + 7 + 9
+        openLh = [bassNote, bassNote + chordDef.intervals[2]];
+        const rhRaw = [chordDef.intervals[1], chordDef.intervals[3], chordDef.intervals[4]];
+        const rh: number[] = [];
+        rhRaw.forEach((iv, idx) => {
+          let n = baseMidi + iv;
+          while (n <= openLh[openLh.length - 1] + 2) n += 12;
+          while (idx > 0 && n <= rh[idx - 1]) n += 12;
+          rh.push(n);
+        });
+        openNotes = Array.from(new Set([...openLh, ...rh])).sort((a, b) => a - b);
+      }
+
+      const fitted = fitRange(openNotes, openLh);
       voicings.push({
         name: isFr ? 'Accord ouvert (MG + MD)' : 'Open voicing (LH + RH)',
-        midiNotes: spread,
-        leftHandNotes: [bassNote]
+        ...fitted,
+        kind: 'open'
       });
     }
 
-    // 3. Drop 2 Piano (2e note la plus aiguë descendue d'une octave -> sonorité large pop/jazz)
-    if (rootPos.length >= 4) {
-      const core4 = rootPos.slice(0, 4);
-      const dropped = [core4[2] - 12, core4[0], core4[1], core4[3]].sort((a, b) => a - b);
-      const uniqueDrop = Array.from(new Set(dropped));
+    // 3. Drop 2 Piano en état fondamental (R – 5 – 7 – 3, issu du 2e renversement serré en descendant la 2e voix aiguë)
+    if (chordDef.intervals.length >= 4) {
+      const rNote = rootPos[0];
+      const fifthNote = rootPos[2];
+      const seventhOrExtNote = rootPos[3];
+      let highThirdNote = rootPos[1] + 12;
+      while (highThirdNote <= seventhOrExtNote) highThirdNote += 12;
+      const drop2 = Array.from(new Set([rNote, fifthNote, seventhOrExtNote, highThirdNote])).sort((a, b) => a - b);
+      const fitted = fitRange(drop2, drop2.length >= 4 ? [drop2[0], drop2[1]] : [drop2[0]]);
       voicings.push({
         name: isFr ? 'Drop 2 (MG + MD)' : 'Drop 2 (LH + RH)',
-        midiNotes: uniqueDrop,
-        leftHandNotes: uniqueDrop.length >= 4 ? [uniqueDrop[0], uniqueDrop[1]] : [uniqueDrop[0]]
+        ...fitted,
+        kind: 'drop2'
       });
     }
 
-    // 4. Shell Jazz (R + 3 + 7)
-    if (rootPos.length >= 4 && chordId !== 'add9') {
-      const shell = chordId === 'm7b5' || chordId === 'dim7'
-        ? [rootPos[0], rootPos[2], rootPos[3]]
-        : [rootPos[0], rootPos[1], rootPos[3]];
+    // 4. Shell Jazz (Fondamentale + Notes guides : R–3–7 / R–b3–b7 / R–3–6 / R–4–b7)
+    if (chordDef.intervals.length >= 4 && chordId !== 'add9') {
+      const shell = [rootPos[0], rootPos[1], rootPos[3]];
+      const l3 = this.formatInterval(chordDef.intervalLabels[1]);
+      const l7 = this.formatInterval(chordDef.intervalLabels[3]);
+      const fitted = fitRange(shell, [shell[0]]);
       voicings.push({
-        name: isFr
-          ? (chordId === 'm7b5' || chordId === 'dim7' ? 'Shell Jazz (R–♭5–7)' : 'Shell Jazz (R–3–7)')
-          : (chordId === 'm7b5' || chordId === 'dim7' ? 'Jazz Shell (R–♭5–7)' : 'Jazz Shell (R–3–7)'),
-        midiNotes: shell,
-        leftHandNotes: [shell[0]]
+        name: isFr ? `Shell Jazz (R–${l3}–${l7})` : `Jazz Shell (R–${l3}–${l7})`,
+        ...fitted,
+        kind: 'shell'
       });
     }
 
-    // 5. Jazz Rootless Voicings Type A (3–5–7–9) & Type B (7–9–3–5)
-    const rootlessSupported = new Set(['maj7', 'm7', '7', 'maj9', 'm9', '9', '13', '7b9', '7#9']);
-    if (rootlessSupported.has(chordId)) {
-      const thirdIv = chordDef.intervals[1];
-      const fifthIv = chordId === '13' ? 9 : chordDef.intervals[2];
-      const seventhIv = chordDef.intervals[3];
-      const ninthIv = chordId === '7b9' ? 1 : chordId === '7#9' ? 3 : 2;
+    // 5. Jazz Rootless Voicings Type A & Type B (Bill Evans / Mark Levine)
+    const rootlessConfig: Record<string, { aIvs: number[]; bIvs: number[]; aLbl: string; bLbl: string }> = {
+      maj7: { aIvs: [4, 7, 11, 2], bIvs: [11, 2, 4, 7], aLbl: '3–5–7–9', bLbl: '7–9–3–5' },
+      maj9: { aIvs: [4, 7, 11, 2], bIvs: [11, 2, 4, 7], aLbl: '3–5–7–9', bLbl: '7–9–3–5' },
+      m7:   { aIvs: [3, 7, 10, 2], bIvs: [10, 2, 3, 7], aLbl: '♭3–5–♭7–9', bLbl: '♭7–9–♭3–5' },
+      m9:   { aIvs: [3, 7, 10, 2], bIvs: [10, 2, 3, 7], aLbl: '♭3–5–♭7–9', bLbl: '♭7–9–♭3–5' },
+      '7':  { aIvs: [4, 7, 10, 2], bIvs: [10, 2, 4, 7], aLbl: '3–5–♭7–9', bLbl: '♭7–9–3–5' },
+      '9':  { aIvs: [4, 7, 10, 2], bIvs: [10, 2, 4, 7], aLbl: '3–5–♭7–9', bLbl: '♭7–9–3–5' },
+      '13': { aIvs: [4, 9, 10, 2], bIvs: [10, 2, 4, 9], aLbl: '3–13–♭7–9', bLbl: '♭7–9–3–13' },
+      '7b9': { aIvs: [4, 7, 10, 1], bIvs: [10, 1, 4, 7], aLbl: '3–5–♭7–♭9', bLbl: '♭7–♭9–3–5' },
+      // Sur 7#9, la #9 reste au-dessus de la 3ce majeure en Type B (évite le frottement #9 sous 3)
+      '7#9': { aIvs: [4, 7, 10, 3], bIvs: [10, 4, 7, 3], aLbl: '3–5–♭7–♯9', bLbl: '♭7–3–5–♯9' }
+    };
 
-      const buildAscending = (ivs: number[], startOctaveMidi: number): number[] => {
+    const rl = rootlessConfig[chordId];
+    if (rl) {
+      const buildRootless = (ivs: number[]): number[] => {
         const res: number[] = [];
         ivs.forEach((iv, idx) => {
-          let n = startOctaveMidi + ((root.pitchClass + iv) % 12);
-          if (idx === 0 && n > 62) n -= 12;
+          let n = 48 + ((root.pitchClass + iv) % 12);
+          if (idx === 0 && n > 60) n -= 12;
           if (idx === 0 && n < 48) n += 12;
           while (idx > 0 && n <= res[idx - 1]) n += 12;
           res.push(n);
@@ -1960,16 +2201,20 @@ export class MusicTheoryService {
         return res;
       };
 
-      const typeA = buildAscending([thirdIv, fifthIv, seventhIv, ninthIv], 48);
-      const typeB = buildAscending([seventhIv, ninthIv, thirdIv, fifthIv], 48);
+      const typeARaw = buildRootless(rl.aIvs);
+      const typeBRaw = buildRootless(rl.bIvs);
+      const typeA = fitRange(typeARaw, splitHandsIfWide(typeARaw));
+      const typeB = fitRange(typeBRaw, splitHandsIfWide(typeBRaw));
 
       voicings.push({
-        name: isFr ? 'Rootless Type A (3–5–7–9)' : 'Rootless Type A (3–5–7–9)',
-        midiNotes: typeA
+        name: `Rootless Type A (${rl.aLbl})`,
+        ...typeA,
+        kind: 'rootless'
       });
       voicings.push({
-        name: isFr ? 'Rootless Type B (7–9–3–5)' : 'Rootless Type B (7–9–3–5)',
-        midiNotes: typeB
+        name: `Rootless Type B (${rl.bLbl})`,
+        ...typeB,
+        kind: 'rootless'
       });
     }
 

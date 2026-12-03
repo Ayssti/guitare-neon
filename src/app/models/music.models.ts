@@ -55,10 +55,14 @@ export interface ChordVoicing {
   barres?: number[];
 }
 
+export type PianoVoicingKind = 'slash' | 'inversion' | 'open' | 'drop2' | 'shell' | 'rootless';
+
 export interface PianoVoicing {
   name: string;
   midiNotes: number[];
   leftHandNotes?: number[];
+  kind?: PianoVoicingKind;
+  inversionIndex?: number;
 }
 
 export interface ChordAlternative {

@@ -12,6 +12,21 @@
   width: 100%;
   margin: 0 auto;
 
+  @media (min-width: 1600px) {
+    max-width: 1720px;
+    padding: 22px 30px 36px;
+  }
+
+  @media (min-width: 1920px) {
+    max-width: 1920px;
+    padding: 24px 36px 40px;
+  }
+
+  @media (min-width: 2400px) {
+    max-width: 2240px;
+    padding: 28px 44px 48px;
+  }
+
   @media (max-width: 768px) {
     padding: 14px 12px 24px;
   }
@@ -49,15 +64,53 @@
 
 .workspace-row {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 18px;
+  width: 100%;
+
+  > app-fretboard,
+  > app-piano-keyboard {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+  }
+
+  > app-chord-diagram,
+  > app-piano-chord-panel {
+    flex: 0 0 auto;
+    display: flex;
+  }
+
+  @media (min-width: 1600px) {
+    gap: 20px;
+  }
+
+  @media (min-width: 1920px) {
+    gap: 24px;
+  }
 
   &.diagram-expanded {
     flex-direction: column;
+
+    > app-fretboard,
+    > app-piano-keyboard,
+    > app-chord-diagram,
+    > app-piano-chord-panel {
+      flex: none;
+      width: 100%;
+    }
   }
 
   @media (max-width: 1080px) {
     flex-direction: column;
+
+    > app-fretboard,
+    > app-piano-keyboard,
+    > app-chord-diagram,
+    > app-piano-chord-panel {
+      flex: none;
+      width: 100%;
+    }
   }
 }
 

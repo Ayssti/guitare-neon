@@ -271,6 +271,7 @@ export class AppComponent {
   onCircleKeySelect(ev: { root: NoteIdentity; scaleId: string }): void {
     this.keyRoot.set(ev.root);
     this.scaleId.set(ev.scaleId);
+    this.activeChordBass.set(null);
     const diatonics = this.diatonicChords();
     if (diatonics.length > 0) {
       this.activeChordRoot.set(diatonics[0].root);
@@ -295,6 +296,7 @@ export class AppComponent {
 
   onKeyRootChange(root: NoteIdentity): void {
     this.keyRoot.set(root);
+    this.activeChordBass.set(null);
     const diatonics = this.diatonicChords();
     if (diatonics.length > 0) {
       this.activeChordRoot.set(diatonics[0].root);
@@ -306,6 +308,7 @@ export class AppComponent {
 
   onScaleIdChange(scaleId: string): void {
     this.scaleId.set(scaleId);
+    this.activeChordBass.set(null);
     const diatonics = this.diatonicChords();
     if (diatonics.length > 0) {
       this.activeChordRoot.set(diatonics[0].root);
@@ -363,7 +366,14 @@ export class AppComponent {
     const chordDef = this.theory.getChordById(this.activeChordId());
     const octaveBase = this.instrumentMode() === 'bass' ? 36 : 48;
     const baseMidi = octaveBase + this.activeChordRoot().pitchClass;
-    const notes = chordDef.intervals.map((i, idx) => baseMidi + i + (idx > 0 && i < 3 ? 12 : 0));
+    const notes: number[] = [];
+    chordDef.intervals.forEach((interval, idx) => {
+      let note = baseMidi + interval;
+      while (idx > 0 && note <= notes[idx - 1]) {
+        note += 12;
+      }
+      notes.push(note);
+    });
     const bass = this.activeChordBass();
     if (bass && bass.pitchClass !== this.activeChordRoot().pitchClass) {
       let bassMidi = octaveBase - 12 + bass.pitchClass;

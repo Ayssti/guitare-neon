@@ -46,6 +46,7 @@ export class PianoKeyboardComponent {
   readonly scaleId = input<string>('major');
   readonly activeChordRoot = input.required<NoteIdentity>();
   readonly activeChordId = input<string>('maj7');
+  readonly activeChordBass = input<NoteIdentity | null>(null);
   readonly activeVoicing = input<PianoVoicing | null>(null);
 
   readonly reverseMode = input<boolean>(false);
@@ -73,19 +74,23 @@ export class PianoKeyboardComponent {
     };
   });
 
-  // Clavier 3 octaves : Do3 (48) à Do6 (84) -> 22 touches blanches
-  readonly whiteKeyWidth = 44;
-  readonly whiteKeyHeight = 186;
+  // Clavier 4 octaves : Do2 (36) à Do6 (84) -> 29 touches blanches (couvre toutes les basses slash, open voicings et Drop 2)
+  readonly whiteKeyWidth = 40;
+  readonly whiteKeyHeight = 190;
   readonly blackKeyWidth = 28;
-  readonly blackKeyHeight = 116;
-  readonly svgWidth = 22 * 44;
-  readonly svgHeight = 196;
+  readonly blackKeyHeight = 118;
+  readonly svgWidth = 29 * 40;
+  readonly svgHeight = 200;
 
   private readonly allKeys = computed<PianoKeyView[]>(() => {
-    const chordDef = this.theory.getChordById(this.activeChordId());
-    const chordNotes = this.theory.getChordNotes(this.activeChordRoot(), this.activeChordId());
+    const chordRoot = this.activeChordRoot();
+    const chordId = this.activeChordId();
+    const chordBass = this.activeChordBass();
+    const chordDef = this.theory.getChordById(chordId);
+    const chordNotes = this.theory.getChordNotes(chordRoot, chordId);
     const scaleDef = this.theory.getScaleById(this.scaleId());
     const scaleNotes = this.theory.getScaleNotes(this.keyRoot(), this.scaleId());
+    const sameRoot = chordRoot.pitchClass === this.keyRoot().pitchClass;
     const voicingSet = new Set(this.activeVoicing()?.midiNotes ?? []);
     const reverseActive = this.reverseMode();
     const reverseSet = new Set(this.selectedMidiNotes());
@@ -93,11 +98,12 @@ export class PianoKeyboardComponent {
     const voicingOnly = this.highlightVoicingOnly();
     const lang = this.lang();
     const mode = this.displayMode();
+    const preview = this.previewTargets();
 
     const keys: PianoKeyView[] = [];
     let whiteIdx = 0;
 
-    for (let midi = 48; midi <= 84; midi++) {
+    for (let midi = 36; midi <= 84; midi++) {
       const pc = midi % 12;
       const isBlack = BLACK_PCS.has(pc);
       const x = isBlack
@@ -135,10 +141,12 @@ export class PianoKeyboardComponent {
       const inChord = chordIdx >= 0;
       const inScale = scaleIdx >= 0;
       const inVoicing = voicingSet.has(midi);
+      const isNonChordSlashBass = !inChord && !!(chordBass && chordBass.pitchClass === pc && chordBass.pitchClass !== chordRoot.pitchClass);
+      const isVoicingExtension = inVoicing && !inChord;
 
       const visible = voicingOnly
         ? inVoicing
-        : inChord || (showScale && inScale);
+        : inChord || inVoicing || isNonChordSlashBass || (showScale && inScale);
 
       let role: HarmonicRole = 'none';
       let label = '';
@@ -148,15 +156,24 @@ export class PianoKeyboardComponent {
         label = mode === 'INTERVALS'
           ? this.theory.formatInterval(intervalLbl)
           : this.theory.formatNote(chordNotes[chordIdx], lang);
+      } else if (isVoicingExtension || isNonChordSlashBass) {
+        const desc = this.theory.describeVoicingPitchClass(chordRoot, chordId, chordBass, pc);
+        role = desc.role;
+        label = mode === 'INTERVALS'
+          ? this.theory.formatInterval(desc.intervalLabel)
+          : this.theory.formatNote(desc.note, lang);
       } else if (inScale) {
         role = 'scale';
+        const scaleIntervalLbl = sameRoot
+          ? scaleDef.intervalLabels[scaleIdx]
+          : this.theory.getIntervalLabelBetween(chordRoot, scaleNotes[scaleIdx]);
         label = mode === 'INTERVALS'
-          ? this.theory.formatInterval(scaleDef.intervalLabels[scaleIdx])
+          ? this.theory.formatInterval(scaleIntervalLbl)
           : this.theory.formatNote(scaleNotes[scaleIdx], lang);
       }
 
+      const isEmphasized = inChord || isVoicingExtension || isNonChordSlashBass;
       const isGuideTone = inChord && (role === 'third' || role === 'seventh');
-      const preview = this.previewTargets();
       const isPreviewTarget = preview.targetPcs.has(pc);
       const isPreviewRoot = preview.rootPc === pc;
 
@@ -167,7 +184,7 @@ export class PianoKeyboardComponent {
         width: isBlack ? this.blackKeyWidth : this.whiteKeyWidth,
         height: isBlack ? this.blackKeyHeight : this.whiteKeyHeight,
         visible,
-        inChord,
+        inChord: isEmphasized,
         inVoicing,
         isReverseSelected: false,
         isGuideTone,
@@ -184,6 +201,18 @@ export class PianoKeyboardComponent {
 
   readonly whiteKeys = computed(() => this.allKeys().filter(k => !k.isBlack));
   readonly blackKeys = computed(() => this.allKeys().filter(k => k.isBlack));
+
+  getKeyFontSize(key: PianoKeyView): number {
+    const len = key.label.length;
+    if (key.isBlack) {
+      if (len >= 4) return key.inChord ? 8.4 : 7.6;
+      if (len === 3) return key.inChord ? 9.6 : 8.6;
+      return key.inChord ? 11.2 : 9.8;
+    }
+    if (len >= 4) return key.inChord ? 9.8 : 8.8;
+    if (len === 3) return key.inChord ? 11.2 : 10;
+    return key.inChord ? 13.2 : 11.4;
+  }
 
   getRoleColor(role: HarmonicRole): string {
     const map: Record<HarmonicRole, string> = {

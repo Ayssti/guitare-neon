@@ -297,3 +297,97 @@
     }
   }
 }
+
+@media (min-width: 1600px) {
+  .fret-numbers-row,
+  .string-row {
+    grid-template-columns: 38px 48px repeat(18, 1fr);
+  }
+
+  .fretboard-grid.left-handed {
+    .fret-numbers-row,
+    .string-row {
+      grid-template-columns: repeat(18, 1fr) 48px 38px;
+    }
+  }
+
+  .string-row {
+    height: 38px;
+  }
+
+  .note-badge {
+    min-width: 27px;
+    height: 27px;
+    padding: 0 4px;
+  }
+
+  .inlay-dot {
+    width: 9px;
+    height: 9px;
+  }
+
+  .preview-ghost-ring {
+    width: 32px;
+    height: 32px;
+
+    &.preview-root {
+      width: 34px;
+      height: 34px;
+    }
+  }
+}
+
+@media (min-width: 1920px) {
+  .fret-numbers-row,
+  .string-row {
+    grid-template-columns: 40px 50px repeat(18, 1fr);
+  }
+
+  .fretboard-grid.left-handed {
+    .fret-numbers-row,
+    .string-row {
+      grid-template-columns: repeat(18, 1fr) 50px 40px;
+    }
+  }
+
+  .string-row {
+    height: 41px;
+  }
+
+  .note-badge {
+    min-width: 29px;
+    height: 29px;
+    padding: 0 5px;
+  }
+
+  .inlay-dot {
+    width: 9.5px;
+    height: 9.5px;
+  }
+
+  .preview-ghost-ring {
+    width: 34px;
+    height: 34px;
+
+    &.preview-root {
+      width: 37px;
+      height: 37px;
+    }
+  }
+}
+
+@media (min-width: 2400px) {
+  .string-row {
+    height: 45px;
+  }
+
+  .note-badge {
+    min-width: 32px;
+    height: 32px;
+  }
+
+  .inlay-dot {
+    width: 10px;
+    height: 10px;
+  }
+}

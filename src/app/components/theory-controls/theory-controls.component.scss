@@ -152,6 +152,21 @@
   background: var(--base03);
   border: 1px solid rgba(38, 139, 210, 0.4);
 
+  @media (min-width: 1600px) {
+    min-width: 48px;
+    padding: 6px 9px;
+  }
+
+  @media (min-width: 1920px) {
+    min-width: 51px;
+    padding: 7px 10px;
+  }
+
+  @media (min-width: 2400px) {
+    min-width: 55px;
+    padding: 7px 11px;
+  }
+
   &.is-root {
     border-color: var(--red);
     background: rgba(220, 50, 47, 0.15);

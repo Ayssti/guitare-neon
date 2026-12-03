@@ -18,6 +18,7 @@ interface MiniKey {
   active: boolean;
   isLeftHand: boolean;
   color: string;
+  tooltip: string;
 }
 
 interface PianoVoicingCard {
@@ -89,10 +90,8 @@ export class PianoChordPanelComponent {
 
   readonly activeInversionIdx = computed<number>(() => {
     const v = this.currentVoicing();
-    if (!v || v.midiNotes.length === 0) return -1;
-    const lowestPc = ((Math.min(...v.midiNotes) % 12) + 12) % 12;
-    const match = this.inversionOptions().find(opt => opt.bassNote.pitchClass === lowestPc);
-    return match ? match.idx : -1;
+    if (!v || v.kind !== 'inversion') return -1;
+    return v.inversionIndex ?? -1;
   });
 
   readonly displayBass = computed<NoteIdentity | null>(() => {
@@ -106,9 +105,11 @@ export class PianoChordPanelComponent {
 
   readonly voicingCards = computed<PianoVoicingCard[]>(() => {
     const list = this.voicings();
-    const chordDef = this.theory.getChordById(this.chordId());
-    const chordNotes = this.theory.getChordNotes(this.chordRoot(), this.chordId());
+    const chordRoot = this.chordRoot();
+    const chordId = this.chordId();
+    const chordBass = this.chordBass();
     const lang = this.lang();
+    const mode = this.displayMode();
 
     const roleColors: Record<string, string> = {
       root: '#dc322f',
@@ -119,27 +120,35 @@ export class PianoChordPanelComponent {
       scale: '#268bd2'
     };
 
-    const colorByPc = new Map<number, string>();
-    const labelByPc = new Map<number, string>();
-    chordNotes.forEach((n, idx) => {
-      if (!colorByPc.has(n.pitchClass)) {
-        const role = this.theory.getHarmonicRole(chordDef.intervalLabels[idx]);
-        colorByPc.set(n.pitchClass, roleColors[role] || '#2aa198');
-        labelByPc.set(n.pitchClass, this.theory.formatNote(n, lang));
+    const descCache = new Map<number, { noteLabel: string; intervalLabel: string; color: string }>();
+    const describePc = (pcRaw: number) => {
+      const pc = ((pcRaw % 12) + 12) % 12;
+      let cached = descCache.get(pc);
+      if (!cached) {
+        const desc = this.theory.describeVoicingPitchClass(chordRoot, chordId, chordBass, pc);
+        cached = {
+          noteLabel: this.theory.formatNote(desc.note, lang),
+          intervalLabel: this.theory.formatInterval(desc.intervalLabel),
+          color: roleColors[desc.role] || '#d33682'
+        };
+        descCache.set(pc, cached);
       }
-    });
+      return cached;
+    };
 
-    const formatMidi = (midi: number) =>
-      labelByPc.get(((midi % 12) + 12) % 12) ?? this.theory.formatPitchClassFallback(midi % 12, lang);
+    const formatMidi = (midi: number) => {
+      const d = describePc(midi);
+      return mode === 'INTERVALS' ? d.intervalLabel : d.noteLabel;
+    };
 
     return list.map((voicing, index) => {
       const notes = voicing.midiNotes;
       const minNote = notes.length ? Math.min(...notes) : 48;
       const maxNote = notes.length ? Math.max(...notes) : 71;
       const startOctaveC = Math.floor(minNote / 12) * 12;
-      const needsThreeOctaves = maxNote - startOctaveC > 23;
-      const endMidi = startOctaveC + (needsThreeOctaves ? 35 : 23);
-      const svgWidth = (needsThreeOctaves ? 21 : 14) * 14;
+      const octaveCount = Math.max(2, Math.ceil((maxNote - startOctaveC + 1) / 12));
+      const endMidi = startOctaveC + octaveCount * 12 - 1;
+      const svgWidth = octaveCount * 7 * 14;
 
       const activeSet = new Set(notes);
       const lhSet = new Set(voicing.leftHandNotes ?? []);
@@ -157,6 +166,9 @@ export class PianoChordPanelComponent {
 
         const active = activeSet.has(midi);
         const isLeftHand = active && lhSet.has(midi);
+        const octave = Math.floor(midi / 12) - 1;
+        const info = active ? describePc(pc) : null;
+        const tooltip = info ? `${info.noteLabel}${octave} (${info.intervalLabel})` : '';
         const keyObj: MiniKey = {
           midi,
           isBlack,
@@ -165,7 +177,8 @@ export class PianoChordPanelComponent {
           height: isBlack ? 54 : 88,
           active,
           isLeftHand,
-          color: isLeftHand ? '#268bd2' : (colorByPc.get(pc) ?? '#268bd2')
+          color: info ? info.color : '#268bd2',
+          tooltip
         };
         if (isBlack) blackKeys.push(keyObj);
         else whiteKeys.push(keyObj);
@@ -247,10 +260,9 @@ export class PianoChordPanelComponent {
   selectInversion(invIdx: number): void {
     const list = this.voicings();
     if (list.length === 0) return;
-    const hasLeadingSlash = !!(this.chordBass() && this.chordBass()!.pitchClass !== this.chordRoot().pitchClass);
-    const targetIdx = (hasLeadingSlash ? 1 : 0) + invIdx;
-    if (targetIdx >= 0 && targetIdx < list.length) {
-      this.selectedIndex.set(targetIdx);
+    const exactIdx = list.findIndex(v => v.kind === 'inversion' && v.inversionIndex === invIdx);
+    if (exactIdx >= 0) {
+      this.selectedIndex.set(exactIdx);
       return;
     }
     const opt = this.inversionOptions()[invIdx];

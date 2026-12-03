@@ -116,6 +116,24 @@ html, body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+@media (min-width: 1600px) {
+  html, body {
+    font-size: 14.5px;
+  }
+}
+
+@media (min-width: 1920px) {
+  html, body {
+    font-size: 15.25px;
+  }
+}
+
+@media (min-width: 2400px) {
+  html, body {
+    font-size: 16.25px;
+  }
+}
+
 button, input, select, textarea {
   font-family: inherit;
   color: inherit;

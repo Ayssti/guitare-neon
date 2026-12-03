@@ -146,13 +146,19 @@ export class FretboardComponent {
       isGuideTone: false
     }));
 
+    const chordRoot = this.activeChordRoot();
+    const sameRoot = chordRoot.pitchClass === this.keyRoot().pitchClass;
+
     scaleNotes.forEach((n, idx) => {
+      const scaleIntervalLbl = sameRoot
+        ? scaleDef.intervalLabels[idx]
+        : this.theory.getIntervalLabelBetween(chordRoot, n);
       pcInfo[n.pitchClass] = {
         inChord: false,
         inScale: true,
         role: 'scale',
         label: mode === 'INTERVALS'
-          ? this.theory.formatInterval(scaleDef.intervalLabels[idx])
+          ? this.theory.formatInterval(scaleIntervalLbl)
           : this.theory.formatNote(n, lang),
         isGuideTone: false
       };

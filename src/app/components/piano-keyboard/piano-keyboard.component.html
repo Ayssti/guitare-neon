@@ -42,10 +42,10 @@
           @if (key.octaveMark) {
             <text
               [attr.x]="key.x + key.width / 2"
-              y="181"
+              y="185"
               text-anchor="middle"
               fill="#657b83"
-              font-size="9.5"
+              font-size="10.5"
               font-weight="700">
               {{ key.octaveMark }}
             </text>
@@ -55,7 +55,7 @@
             <circle
               [attr.cx]="key.x + key.width / 2"
               cy="148"
-              [attr.r]="key.isPreviewRoot ? 18 : 16.5"
+              [attr.r]="key.isPreviewRoot ? 19.5 : 18"
               fill="none"
               [attr.stroke]="key.isPreviewRoot ? '#b58900' : '#2aa198'"
               stroke-width="2.2"
@@ -68,18 +68,19 @@
             <circle
               [attr.cx]="key.x + key.width / 2"
               cy="148"
-              [attr.r]="gtActive && key.isGuideTone ? 15.5 : (key.inChord ? 14 : 11)"
+              [attr.r]="gtActive && key.isGuideTone ? 17.5 : (key.inChord ? 16 : 13.5)"
               [attr.fill]="getRoleColor(key.role)"
-              [attr.opacity]="gtActive ? (key.isGuideTone ? 1 : 0.32) : (key.inChord ? 1 : 0.78)"
+              [attr.opacity]="gtActive ? (key.isGuideTone ? 1 : 0.32) : (key.inChord ? 1 : 0.8)"
               [attr.stroke]="gtActive && key.isGuideTone ? '#b58900' : (key.inVoicing ? '#fdf6e3' : 'none')"
-              [attr.stroke-width]="gtActive && key.isGuideTone ? 2.8 : 2.2" />
+              [attr.stroke-width]="gtActive && key.isGuideTone ? 2.6 : 2.2" />
             <text
               [attr.x]="key.x + key.width / 2"
-              y="152"
+              y="148.5"
+              dominant-baseline="central"
               text-anchor="middle"
               fill="#fdf6e3"
               [attr.opacity]="gtActive && !key.isGuideTone ? 0.5 : 1"
-              [attr.font-size]="key.inChord ? 10 : 8.8"
+              [attr.font-size]="getKeyFontSize(key)"
               font-weight="700">
               {{ key.label }}
             </text>
@@ -104,7 +105,7 @@
             <circle
               [attr.cx]="key.x + key.width / 2"
               cy="94"
-              [attr.r]="key.isPreviewRoot ? 14.5 : 13.5"
+              [attr.r]="key.isPreviewRoot ? 15.8 : 14.6"
               fill="none"
               [attr.stroke]="key.isPreviewRoot ? '#b58900' : '#2aa198'"
               stroke-width="2"
@@ -117,18 +118,19 @@
             <circle
               [attr.cx]="key.x + key.width / 2"
               cy="94"
-              [attr.r]="gtActive && key.isGuideTone ? 13 : (key.inChord ? 12 : 9.5)"
+              [attr.r]="gtActive && key.isGuideTone ? 14 : (key.inChord ? 13.2 : 11.2)"
               [attr.fill]="getRoleColor(key.role)"
-              [attr.opacity]="gtActive ? (key.isGuideTone ? 1 : 0.32) : (key.inChord ? 1 : 0.82)"
+              [attr.opacity]="gtActive ? (key.isGuideTone ? 1 : 0.32) : (key.inChord ? 1 : 0.84)"
               [attr.stroke]="gtActive && key.isGuideTone ? '#b58900' : (key.inVoicing ? '#fdf6e3' : 'none')"
-              [attr.stroke-width]="gtActive && key.isGuideTone ? 2.5 : 2" />
+              [attr.stroke-width]="gtActive && key.isGuideTone ? 2.4 : 2" />
             <text
               [attr.x]="key.x + key.width / 2"
-              y="97.5"
+              y="94.5"
+              dominant-baseline="central"
               text-anchor="middle"
               fill="#fdf6e3"
               [attr.opacity]="gtActive && !key.isGuideTone ? 0.5 : 1"
-              [attr.font-size]="key.inChord ? 8.5 : 7.6"
+              [attr.font-size]="getKeyFontSize(key)"
               font-weight="700">
               {{ key.label }}
             </text>

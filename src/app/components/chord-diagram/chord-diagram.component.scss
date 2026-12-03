@@ -408,3 +408,81 @@
   text-align: center;
   padding: 22px 0;
 }
+
+@media (min-width: 1600px) {
+  .diagram-panel:not(.expanded) {
+    width: 294px;
+    min-width: 294px;
+  }
+
+  .chord-svg {
+    width: 222px;
+    height: 244px;
+  }
+
+  .voicing-name {
+    max-width: 258px;
+  }
+
+  .voicing-gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    max-height: 560px;
+  }
+
+  .gallery-card .gallery-svg {
+    width: 166px;
+    height: 184px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .diagram-panel:not(.expanded) {
+    width: 312px;
+    min-width: 312px;
+  }
+
+  .chord-svg {
+    width: 238px;
+    height: 262px;
+  }
+
+  .voicing-name {
+    max-width: 276px;
+  }
+
+  .voicing-gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+    max-height: 600px;
+  }
+
+  .gallery-card .gallery-svg {
+    width: 180px;
+    height: 198px;
+  }
+}
+
+@media (min-width: 2400px) {
+  .diagram-panel:not(.expanded) {
+    width: 336px;
+    min-width: 336px;
+  }
+
+  .chord-svg {
+    width: 258px;
+    height: 284px;
+  }
+
+  .voicing-name {
+    max-width: 300px;
+  }
+
+  .voicing-gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(222px, 1fr));
+    max-height: 650px;
+  }
+
+  .gallery-card .gallery-svg {
+    width: 196px;
+    height: 216px;
+  }
+}

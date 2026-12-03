@@ -19,6 +19,18 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
+
+  @media (min-width: 1600px) {
+    flex-basis: 356px;
+  }
+
+  @media (min-width: 1920px) {
+    flex-basis: 378px;
+  }
+
+  @media (min-width: 2400px) {
+    flex-basis: 408px;
+  }
 }
 
 .wheel-directions {
@@ -39,6 +51,18 @@
   max-width: 100%;
   height: auto;
   user-select: none;
+
+  @media (min-width: 1600px) {
+    width: 352px;
+  }
+
+  @media (min-width: 1920px) {
+    width: 374px;
+  }
+
+  @media (min-width: 2400px) {
+    width: 404px;
+  }
 }
 
 .sig-outer-text {
